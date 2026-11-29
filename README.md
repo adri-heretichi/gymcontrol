@@ -145,43 +145,26 @@ Los seeders históricos de socios, membresías y movimientos quedan fuera de la 
 
 ### Práctica local de exposición Fénix
 
-Cloná `develop` en una carpeta nueva siguiendo los pasos anteriores. Iniciá MySQL desde el panel de XAMPP y ejecutá en phpMyAdmin o en el cliente MySQL:
-
-```sql
-CREATE DATABASE gymcontrol_fenix_demo CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
-
-En el `.env` de la copia de práctica, configurá la conexión local y usá las credenciales de tu MySQL de XAMPP:
+Actualizá tu copia a `develop` e iniciá MySQL desde el panel de XAMPP. Conservá el `DB_DATABASE` y las credenciales que ya tenés en tu `.env`. Confirmá que el entorno sea local, que la conexión MySQL apunte a `127.0.0.1`, `localhost` o `::1` y agregá la variable de habilitación:
 
 ```dotenv
 APP_ENV=local
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=gymcontrol_fenix_demo
 GYMCONTROL_DEMO_SEED=SI_SOLO_DEMO
 ```
 
-Después de instalar las dependencias y generar la clave de la aplicación como se indicó arriba, ejecutá:
+La carga requiere que las cuentas originales de la dueña y la recepcionista ya existan. Desde la carpeta del proyecto, ejecutá:
 
 ```powershell
 php artisan config:clear
 php artisan migrate
-```
-
-Solo si la instalación es nueva y la tabla de usuarios está vacía, inicializá las cuentas originales de la dueña y la recepcionista:
-
-```powershell
-php artisan db:seed --class=UserSeeder
-```
-
-Con las dos cuentas ya presentes, cargá los escenarios ficticios con el comando explícito:
-
-```powershell
 php artisan db:seed --class=DemoFenixDefensaSeeder
 ```
 
-La carga conserva las cuentas y sus contraseñas. Prepara 4 disciplinas, 7 grupos, 39 socios, 38 inscripciones, 22 pagos, 3 certificados ficticios y 19 credenciales. HC queda con 15 de 15 plazas. S02 conserva su credencial con la cuota vencida, S06 tiene dos inscripciones con un solo pago, S08 queda listo para revocar y S40 queda disponible para el alta en vivo. Una segunda ejecución se detiene al detectar los datos ya cargados.
+La carga reutiliza las cuatro disciplinas de Fénix si ya existen y agrega 7 grupos, 39 socios, 38 inscripciones, 22 pagos, 3 certificados ficticios y 19 credenciales. Conserva los datos previos y las cuentas con sus contraseñas. HC queda con 15 de 15 plazas. S02 conserva su credencial con la cuota vencida, S06 tiene dos inscripciones con un solo pago, S08 queda listo para revocar y S40 queda disponible para el alta en vivo.
+
+Si un identificador reservado ya está ocupado, el comando muestra el conflicto y revierte la carga. Cuando la exposición ya se cargó, volver a ejecutar el comando conserva el estado de la práctica, incluidos los cambios hechos en vivo.
 
 ## Iniciar Laravel, Vite, Reverb y el worker
 

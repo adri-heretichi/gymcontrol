@@ -2,19 +2,14 @@
 
 namespace Database\Seeders;
 
-use App\Models\Socio;
 use App\Services\CertificadoMedicoService;
-use RuntimeException;
 
 /** Paso 5: define el requisito médico de los socios preparados. */
 class DemoFenixDecisionesMedicasSeeder extends DemoFenixBaseSeeder
 {
-    public function run(): void
+    public function run(DemoFenixDefensaSeeder $carga): void
     {
-        $this->verificarEntorno();
-        if (Socio::count() !== 39 || Socio::where('decision_medica', '!=', 'pendiente')->exists()) {
-            throw new RuntimeException('Se esperan 39 socios con decisiones médicas pendientes al iniciar este paso.');
-        }
+        $carga->verificarEtapa();
         $duena = $this->duena();
         foreach ([15, 16, 17, 18, 19, 20, 21, 22, 23, 24] as $codigo) {
             $this->decidirMedico($this->socio($codigo), CertificadoMedicoService::ESTADO_NO_REQUERIDO, $duena);
