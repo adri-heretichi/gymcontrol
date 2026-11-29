@@ -7,6 +7,7 @@ use App\Models\Auditoria;
 use App\Models\Disciplina;
 use App\Models\Grupo;
 use App\Models\Inscripcion;
+use App\Models\Pago;
 use App\Models\Socio;
 use App\Models\User;
 use App\Services\CertificadoMedicoService;
@@ -14,27 +15,44 @@ use App\Services\HorarioGimnasioService;
 use App\Services\InscripcionService;
 use App\Services\PagoService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Seeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Herramientas comunes para la carga de defensa: NO es un seeder de producción.
- * Los seeders operativos tienen sus propias comprobaciones de etapa.
+ * Datos y operaciones compartidas por las etapas de la carga de exposición.
  */
 abstract class DemoFenixBaseSeeder extends Seeder
 {
     protected const DIAS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes'];
+
+    protected const GRUPOS = [
+        'H15' => ['Funcional', 'DEMO H15 - Funcional', '15:00', '16:00'],
+        'H16' => ['Kapap Krav Maga', 'DEMO H16 - Kapap', '16:00', '17:00'],
+        'H17' => ['Kickboxing Muay Thai', 'DEMO H17 - Kickboxing', '17:00', '18:00'],
+        'H18' => ['Krav Maga Kids', 'DEMO H18 - Kids', '18:00', '19:00'],
+        'H19' => ['Funcional', 'DEMO H19 - Funcional', '19:00', '20:00'],
+        'HM' => ['Funcional', 'DEMO HM - Fuera de horario', '09:00', '10:00'],
+        'HC' => ['Kapap Krav Maga', 'DEMO HC - Cupo completo', '10:00', '11:00'],
+    ];
+
+    protected const INSCRIPCIONES_PAGAS = [
+        1 => 'H15', 2 => 'H15', 3 => 'H16', 4 => 'H16', 5 => 'H15', 6 => 'H15',
+        7 => 'HM', 8 => 'H16', 11 => 'H16', 12 => 'H17', 13 => 'H17', 14 => 'H18',
+        15 => 'H15', 16 => 'H15', 17 => 'H16', 18 => 'H16', 19 => 'H17', 20 => 'H17',
+        21 => 'H18', 22 => 'H18', 23 => 'H19', 24 => 'H19',
+    ];
 
     protected function verificarEntorno(): void
     {
         if (DB::getDriverName() !== 'mysql') {
             throw new RuntimeException('Se requiere MySQL para el entorno de defensa.');
         }
-        if (! app()->isLocal() || DB::getDatabaseName() !== 'gymcontrol_fenix_demo'
+        if (! app()->isLocal()
             || ! in_array(DB::connection()->getConfig('host'), ['127.0.0.1', 'localhost', '::1'], true)) {
-            throw new RuntimeException('La carga requiere APP_ENV=local y la base MySQL local gymcontrol_fenix_demo.');
+            throw new RuntimeException('La carga requiere APP_ENV=local y una conexión MySQL a localhost.');
         }
         if (env('GYMCONTROL_DEMO_SEED') !== 'SI_SOLO_DEMO') {
             throw new RuntimeException('Falta GYMCONTROL_DEMO_SEED=SI_SOLO_DEMO en el entorno de defensa.');
@@ -63,25 +81,34 @@ abstract class DemoFenixBaseSeeder extends Seeder
 
     protected function socio(int $codigo): Socio
     {
-        return Socio::where('dni', sprintf('99%06d', $codigo))->firstOrFail();
+        return Socio::where('dni', $this->dniDemo($codigo))->firstOrFail();
+    }
+
+    protected function dniDemo(int $codigo): string
+    {
+        return sprintf('99%06d', $codigo);
+    }
+
+    protected function correoDemo(int $codigo): string
+    {
+        return sprintf('demo%04d@example.test', $codigo);
+    }
+
+    /** @return Builder<Socio> */
+    protected function sociosDemo(): Builder
+    {
+        return Socio::whereIn('dni', array_map($this->dniDemo(...), array_keys($this->personas())));
+    }
+
+    /** @return Builder<Grupo> */
+    protected function gruposDemo(): Builder
+    {
+        return Grupo::whereIn('nombre', array_column(self::GRUPOS, 1));
     }
 
     protected function grupo(string $codigo): Grupo
     {
-        $nombres = [
-            'H15' => 'DEMO H15 - Funcional',
-            'H16' => 'DEMO H16 - Kapap',
-            'H17' => 'DEMO H17 - Kickboxing',
-            'H18' => 'DEMO H18 - Kids',
-            'H19' => 'DEMO H19 - Funcional',
-            'HM' => 'DEMO HM - Fuera de horario',
-            'HC' => 'DEMO HC - Cupo completo',
-        ];
-        if (! isset($nombres[$codigo])) {
-            throw new RuntimeException('Grupo de demostración desconocido: '.$codigo);
-        }
-
-        return Grupo::where('nombre', $nombres[$codigo])->firstOrFail();
+        return Grupo::where('nombre', self::GRUPOS[$codigo][1])->firstOrFail();
     }
 
     protected function inscripcion(int $codigo, string $grupo): Inscripcion
@@ -94,17 +121,8 @@ abstract class DemoFenixBaseSeeder extends Seeder
     /** @return array<string, Grupo> */
     protected function crearGrupos(): array
     {
-        $configuraciones = [
-            'H15' => ['Funcional', 'DEMO H15 - Funcional', '15:00', '16:00'],
-            'H16' => ['Kapap Krav Maga', 'DEMO H16 - Kapap', '16:00', '17:00'],
-            'H17' => ['Kickboxing Muay Thai', 'DEMO H17 - Kickboxing', '17:00', '18:00'],
-            'H18' => ['Krav Maga Kids', 'DEMO H18 - Kids', '18:00', '19:00'],
-            'H19' => ['Funcional', 'DEMO H19 - Funcional', '19:00', '20:00'],
-            'HM' => ['Funcional', 'DEMO HM - Fuera de horario', '09:00', '10:00'],
-            'HC' => ['Kapap Krav Maga', 'DEMO HC - Cupo completo', '10:00', '11:00'],
-        ];
         $grupos = [];
-        foreach ($configuraciones as $codigo => [$disciplina, $nombre, $inicio, $fin]) {
+        foreach (self::GRUPOS as $codigo => [$disciplina, $nombre, $inicio, $fin]) {
             $horarios = array_map(fn (string $dia) => [
                 'dia_semana' => $dia,
                 'hora_inicio' => $inicio,
@@ -145,6 +163,11 @@ abstract class DemoFenixBaseSeeder extends Seeder
     {
         $inscripcion->loadMissing('grupo.disciplina');
         $disciplina = $inscripcion->grupo->disciplina;
+        $referencia = 'DEMO-FENIX-'.$socio->dni.'-'.$inscripcion->grupo_id;
+        if (Pago::where('referencia', $referencia)->exists()) {
+            throw new RuntimeException('Referencia de pago reservada ocupada: '.$referencia);
+        }
+
         app(PagoService::class)->registrarPago(
             socio: $socio,
             detalles: [[
@@ -156,7 +179,7 @@ abstract class DemoFenixBaseSeeder extends Seeder
             ]],
             medioPago: 'efectivo',
             operador: $recepcion,
-            referencia: 'DEMO-FENIX-'.$socio->dni.'-'.$inscripcion->grupo_id,
+            referencia: $referencia,
             fechaPago: $hoy->toDateString(),
         );
     }
@@ -166,7 +189,7 @@ abstract class DemoFenixBaseSeeder extends Seeder
         app(CertificadoMedicoService::class)->definirDecision($socio, $decision, $duena, 'Datos ficticios de demostracion.');
     }
 
-    protected function certificadoFicticio(Socio $socio, User $duena, Carbon $hoy, string $estado): void
+    protected function certificadoFicticio(DemoFenixDefensaSeeder $carga, Socio $socio, User $duena, Carbon $hoy, string $estado): void
     {
         $archivo = __DIR__.'/demo-assets/certificado_ficticio.pdf';
         if (! is_file($archivo)) {
@@ -180,6 +203,7 @@ abstract class DemoFenixBaseSeeder extends Seeder
             operador: $duena,
             archivo: $upload,
         );
+        $carga->registrarArchivo($apto->archivo);
         if ($estado !== AptoFisico::ESTADO_PENDIENTE_REVISION) {
             $antes = ['estado' => $apto->estado];
             $apto->update(['estado' => $estado]);

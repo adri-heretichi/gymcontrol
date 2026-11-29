@@ -10,9 +10,9 @@ use RuntimeException;
 /** Paso 8: S02 conserva credencial emitida pero tiene cuota vencida. */
 class DemoFenixVencimientosSeeder extends DemoFenixBaseSeeder
 {
-    public function run(): void
+    public function run(DemoFenixDefensaSeeder $carga): void
     {
-        $this->verificarEntorno();
+        $carga->verificarEtapa();
         $socio = $this->socio(2);
         if ($socio->estado_credencial !== CredencialService::ESTADO_ACTIVO) {
             throw new RuntimeException('Primero emitir legítimamente la credencial de 0002.');
