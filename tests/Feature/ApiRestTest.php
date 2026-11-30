@@ -343,6 +343,7 @@ class ApiRestTest extends TestCase
             ->postJson(route('api.pagos.store'), [
                 'socio_id' => $this->socio->id,
                 'metodo_pago' => 'transferencia',
+                'referencia' => 'OPERACION-DUPLICADA',
                 'detalles' => [$detalle, $detalle],
             ])
             ->assertUnprocessable();
@@ -353,6 +354,7 @@ class ApiRestTest extends TestCase
                 'socio_id' => $this->socio->id,
                 'fecha_pago' => now()->toDateString(),
                 'metodo_pago' => 'transferencia',
+                'referencia' => 'OPERACION-API',
                 'detalles' => [$detalle],
             ])
             ->assertCreated();

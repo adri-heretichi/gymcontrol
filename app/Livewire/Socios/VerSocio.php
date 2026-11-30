@@ -4,6 +4,7 @@ namespace App\Livewire\Socios;
 
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Socio;
+use App\Models\Solicitud;
 use App\Services\CertificadoMedicoService;
 use App\Services\CredencialService;
 use App\Services\HabilitacionSocioService;
@@ -17,7 +18,7 @@ class VerSocio extends Component
 {
     use SyncsGymState;
 
-    protected array $gymSyncResources = ['members', 'groups', 'payments', 'medical', 'access', 'clock'];
+    protected array $gymSyncResources = ['members', 'groups', 'payments', 'medical', 'access', 'requests', 'clock'];
 
     use WithPagination;
 
@@ -140,6 +141,7 @@ class VerSocio extends Component
         );
 
         $this->evaluacionMedica = $service->evaluarRequisitoMedico($this->socio);
+        $this->evaluacionCredenciales = app(CredencialService::class)->evaluarRequisitosEmision($this->socio);
         $this->decision_medica_observacion = $this->socio->decision_medica_obs ?? '';
 
         session()->flash('mensaje_medico', 'Decisión médica actualizada correctamente.');
@@ -251,7 +253,14 @@ class VerSocio extends Component
             ->get();
 
         $habilitacionSocio = app(HabilitacionSocioService::class)->evaluar($this->socio);
+        $ultimaRevisionRecepcion = null;
         if (! auth()->user()->esDuena()) {
+            $ultimaRevisionRecepcion = $this->socio->solicitudes()
+                ->where('solicitante_id', auth()->id())
+                ->where('tipo', Solicitud::TIPO_EXCEPCION_MEDICA)
+                ->whereIn('estado', [Solicitud::ESTADO_APROBADA, Solicitud::ESTADO_RECHAZADA])
+                ->whereNotNull('revisado_por')
+                ->latest('fecha_decision')->latest('id')->first()?->etiquetaResolucion();
             $habilitacionSocio['etiqueta'] = $habilitacionSocio['habilitado'] ? 'Habilitado' : 'No habilitado';
             $habilitacionSocio['detalle'] = $habilitacionSocio['habilitado']
                 ? 'Requisitos operativos completos.'
@@ -271,6 +280,7 @@ class VerSocio extends Component
             'asistenciasPaginadas' => $asistenciasPaginadas,
             'inscripcionesSocio' => $inscripcionesSocio,
             'habilitacionSocio' => $habilitacionSocio,
+            'ultimaRevisionRecepcion' => $ultimaRevisionRecepcion,
             'coberturasPorInscripcion' => app(PagoService::class)
                 ->consultarCoberturasSocio($this->socio),
         ])->layout('layouts.app');

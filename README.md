@@ -26,7 +26,9 @@ Recepción no administra operadores ni resuelve solicitudes o decisiones médica
 
 Los grupos admiten hasta 15 inscripciones confirmadas y horarios configurables de lunes a viernes, dentro de los turnos 08:00–12:00 y 15:00–20:00. Un socio puede tener varias inscripciones sin superposición. Cada una conserva su importe, cobertura y vencimiento. Una cobertura futura o el pago de otra disciplina no habilitan el acceso. No se registran cobros sin confirmación del dinero recibido.
 
-La dueña decide individualmente si el certificado médico es requerido y, cuando corresponde, debe aprobarlo. El PIN tiene seis dígitos y el QR es persistente: se emiten cuando se cumplen los requisitos y no se regeneran al vencer una cuota. Las permanencias superiores a 24 horas requieren revisión; se permiten salidas válidas que cruzan medianoche y se excluyen las anomalías del promedio.
+La dueña decide individualmente si el certificado médico es requerido y, cuando corresponde, debe aprobarlo. Cuando se cumplen los requisitos, pulsa **Emitir credenciales** en la ficha. El PIN de seis dígitos y el QR se conservan al vencer o renovar la cuota. **Imprimir Tarjeta** abre el PDF con el QR activo. Las permanencias superiores a 24 horas requieren revisión; se permiten salidas válidas que cruzan medianoche y se excluyen las anomalías del promedio.
+
+Recepción puede cobrar por transferencia acreditada, débito y crédito aprobados por el POS. Las operaciones electrónicas requieren su referencia. Si el socio paga en efectivo, Recepción consulta el importe y deriva el cobro a la administradora. Hasta que se registre el cobro, la cuota sigue pendiente. En **Pagos → Pagos y Coberturas** se pueden consultar el socio, la inscripción, el importe, la fecha, el medio, la referencia y el operador.
 
 ## Requisitos en Windows
 

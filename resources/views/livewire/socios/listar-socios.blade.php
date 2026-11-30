@@ -1,4 +1,4 @@
-<div data-gym-sync="members groups payments medical access clock permissions" class="py-12 bg-slate-50 dark:bg-slate-900 min-h-screen">
+<div data-gym-sync="members groups payments medical access requests clock permissions" class="py-12 bg-slate-50 dark:bg-slate-900 min-h-screen">
     <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
         
         <!-- Mensajes Flash de Retroalimentación -->
@@ -64,7 +64,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                         @forelse ($socios as $socio)
-                            <tr class="custom-table-row">
+                            <tr wire:key="socio-{{ $socio->id }}" class="custom-table-row">
                                 <!-- Socio (Foto / Avatar + Nombre) -->
                                 <td class="custom-table-td">
                                     <div class="flex items-center gap-3">
@@ -94,6 +94,9 @@
                                             <div class="font-bold text-slate-800 dark:text-white leading-tight">
                                                 {{ $socio->apellido }}, {{ $socio->nombre }}
                                             </div>
+                                            @foreach($novedades[$socio->id] as $novedad)
+                                                <p class="mt-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300">{{ $novedad }}</p>
+                                            @endforeach
                                             <div class="text-[10px] font-bold text-slate-400 dark:text-slate-400 mt-0.5">
                                                 Alta: {{ $socio->fecha_alta ? $socio->fecha_alta->format('d/m/Y') : 'N/A' }}
                                             </div>
@@ -133,6 +136,23 @@
                                     <p class="mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-300">
                                         {{ $estadoAcceso['detalle'] }}
                                     </p>
+                                    @unless($esDuena)
+                                        @php($requisitos = collect($estadoAcceso['por_inscripcion']))
+                                        @if($requisitos->contains('estado', \App\Models\Inscripcion::ESTADO_PENDIENTE))
+                                            <p class="mt-1 text-xs text-slate-500">Inscripción pendiente de aprobación</p>
+                                        @endif
+                                        @if($requisitos->containsStrict('cobertura', false))
+                                            <p class="mt-1 text-xs text-slate-500">Pago o cobertura pendiente</p>
+                                        @endif
+                                        @if($requisitos->containsStrict('requisito_medico', false))
+                                            <p class="mt-1 text-xs text-slate-500">
+                                                {{ $socio->decision_medica === 'requerido' ? 'Certificado pendiente de validación' : 'Revisión médica pendiente' }}
+                                            </p>
+                                        @endif
+                                    @endunless
+                                    @unless($socio->tieneCredencialesActivas())
+                                        <p class="mt-1 text-xs text-slate-500">Sin credencial activa</p>
+                                    @endunless
                                     <p class="mt-1 max-w-xs text-[11px] text-slate-400 dark:text-slate-400">
                                         El ingreso efectivo también requiere credencial activa, grupo habilitado y horario correcto.
                                     </p>
@@ -141,7 +161,7 @@
                                 <td class="custom-table-td text-center flex justify-center gap-2">
                                     <!-- Ver Detalles (Ruta socios.show) -->
                                     <a href="{{ route('socios.show', $socio->id) }}" class="btn-action-view" wire:navigate>
-                                        Ver
+                                        Ver ficha
                                     </a>
                                     @if(auth()->check() && auth()->user()->rol === 'admin')
                                         <!-- Editar (Ruta socios.edit) -->

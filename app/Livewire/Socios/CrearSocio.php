@@ -9,7 +9,6 @@ use App\Models\Grupo;
 use App\Models\Pago;
 use App\Models\Socio;
 use App\Services\CertificadoMedicoService;
-use App\Services\CredencialService;
 use App\Services\InscripcionService;
 use App\Services\PagoService;
 use Carbon\Carbon;
@@ -61,6 +60,7 @@ class CrearSocio extends Component
             abort(403, 'No tienes los permisos necesarios para acceder a esta sección.');
         }
         $this->fecha_alta = Carbon::today()->format('Y-m-d');
+        $this->metodo_pago = auth()->user()->esDuena() ? 'efectivo' : 'transferencia';
         $this->agregarInscripcion();
     }
 
@@ -68,7 +68,7 @@ class CrearSocio extends Component
     {
         $today = Carbon::today(config('app.timezone'));
         $this->inscripciones[] = ['disciplina_id' => '', 'grupo_id' => '', 'confirmar_cobro' => false,
-            'fecha_inicio' => $today->toDateString(), 'fecha_fin' => $today->endOfMonth()->toDateString()];
+            'fecha_inicio' => $today->toDateString(), 'fecha_fin' => $today->endOfMonth()->toDateString(), 'referencia' => ''];
     }
 
     public function quitarInscripcion(int $index): void
@@ -105,9 +105,10 @@ class CrearSocio extends Component
             'foto' => 'nullable', // Regla preparada para futuras integraciones de uploads
             'estado' => 'required|in:activo,inactivo',
             'decision_medica' => 'required|in:pendiente,requerido,no_requerido',
-            'metodo_pago' => ['required', Rule::in(array_keys(Pago::MEDIOS_PAGO))],
+            'metodo_pago' => ['required', Rule::in(array_keys(Pago::mediosParaRegistrar(auth()->user())))],
             'inscripciones' => 'array|list',
-            'inscripciones.*' => 'array:disciplina_id,grupo_id,confirmar_cobro,fecha_inicio,fecha_fin',
+            'inscripciones.*' => 'array:disciplina_id,grupo_id,confirmar_cobro,fecha_inicio,fecha_fin,referencia',
+            'inscripciones.*.referencia' => 'nullable|string|max:100',
             'inscripciones.*.disciplina_id' => 'nullable|required_with:inscripciones.*.grupo_id|integer|exists:disciplinas,id',
             'inscripciones.*.grupo_id' => 'nullable|required_with:inscripciones.*.disciplina_id|integer|distinct|exists:grupos,id',
             'inscripciones.*.confirmar_cobro' => 'boolean',
@@ -149,6 +150,10 @@ class CrearSocio extends Component
         foreach ($data['inscripciones'] as $index => $row) {
             if (! empty($row['confirmar_cobro']) && empty($row['grupo_id'])) {
                 throw ValidationException::withMessages(["inscripciones.{$index}.grupo_id" => 'Seleccione una inscripción antes de confirmar su cobro.']);
+            }
+            if (! empty($row['confirmar_cobro']) && $this->metodo_pago !== 'efectivo'
+                && trim($row['referencia'] ?? '') === '') {
+                throw ValidationException::withMessages(["inscripciones.{$index}.referencia" => 'Ingresá la referencia de la operación electrónica.']);
             }
         }
 
@@ -198,6 +203,7 @@ class CrearSocio extends Component
                                 'subtotal' => $group->disciplina->precio,
                             ]],
                             medioPago: $this->metodo_pago, operador: auth()->user(),
+                            referencia: $row['referencia'] ?? null,
                             fechaPago: Carbon::today(config('app.timezone'))->toDateString(),
                         );
                     }
@@ -208,12 +214,6 @@ class CrearSocio extends Component
             if (auth()->user()->esDuena() && $this->decision_medica !== 'pendiente') {
                 app(CertificadoMedicoService::class)->definirDecision($member, $this->decision_medica, auth()->user());
             }
-            $member->refresh();
-            $credentials = app(CredencialService::class);
-            if (auth()->user()->esDuena() && $credentials->evaluarRequisitosEmision($member)['habilitado']) {
-                $credentials->emitirPrimeraVez($member, auth()->user());
-            }
-
             return $member;
         });
 
@@ -229,7 +229,8 @@ class CrearSocio extends Component
                 ->with(['grupos' => fn ($query) => $query->where('estado', 'activo')
                     ->whereHas('horarios')->with('horarios')->orderBy('nombre')])
                 ->orderBy('nombre')->get(),
-            'mediosPago' => Pago::MEDIOS_PAGO,
+            'mediosPago' => Pago::mediosParaRegistrar(auth()->user()),
+            'socioConDni' => $this->getErrorBag()->has('dni') ? Socio::where('dni', $this->dni)->value('id') : null,
         ])->layout('layouts.app');
     }
 }

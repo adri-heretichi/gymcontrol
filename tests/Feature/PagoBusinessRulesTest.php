@@ -95,7 +95,7 @@ class PagoBusinessRulesTest extends TestCase
      */
     public function test_pago_de_membresia_vigente_no_modifica_vencimiento_global(): void
     {
-        $this->actingAs($this->recepcionista);
+        $this->actingAs($this->admin);
 
         $vencimientoOriginal = $this->socioVigente->fecha_vencimiento->copy();
 
@@ -207,6 +207,7 @@ class PagoBusinessRulesTest extends TestCase
         Livewire::test(\App\Livewire\Pagos\CrearPago::class, ['socio' => $socio])
             ->set('fecha_pago', Carbon::today()->format('Y-m-d'))
             ->set('metodo_pago', $medioPago)
+            ->set('referencia', 'OPERACION-PRUEBA')
             ->set('detalles.0.inscripcion_id', $this->inscripciones[$socio->id]->id)
             ->set('detalles.0.concepto', 'Cuota mensual de prueba')
             ->set('detalles.0.fecha_inicio', Carbon::today()->startOfMonth()->format('Y-m-d'))
@@ -214,5 +215,54 @@ class PagoBusinessRulesTest extends TestCase
             ->set('detalles.0.subtotal', $importe)
             ->call('guardar')
             ->assertHasNoErrors();
+    }
+
+    public function test_recepcion_ve_y_registra_solo_los_tres_medios_electronicos(): void
+    {
+        $this->actingAs($this->recepcionista);
+        $form = Livewire::test(\App\Livewire\Pagos\CrearPago::class, ['socio' => $this->socioNuevo]);
+        $form->assertSee('Transferencia')->assertSee('Tarjeta de débito')->assertSee('Tarjeta de crédito')
+            ->assertDontSeeHtml('value="efectivo"')->assertDontSeeHtml('value="mercadopago"');
+
+        foreach (['transferencia' => $this->socioVigente, 'debito' => $this->socioExpirado, 'credito' => $this->socioNuevo] as $medio => $socio) {
+            $this->registrarPagoDesdeFormulario($socio, 7500, $medio);
+            $pago = $socio->pagos()->sole();
+            $this->assertSame($medio, $pago->metodo_pago);
+            $this->assertSame('OPERACION-PRUEBA', $pago->referencia);
+            $this->assertSame($this->recepcionista->id, $pago->operador_id);
+            $this->assertSame($this->inscripciones[$socio->id]->id, $pago->detalles()->sole()->inscripcion_id);
+            $evento = \App\Models\Auditoria::where('accion', 'pago_creado')->where('auditable_id', $pago->id)->sole();
+            $this->assertSame([$this->inscripciones[$socio->id]->id], $evento->datos_despues['inscripcion_ids']);
+            $this->assertSame($this->recepcionista->id, $evento->user_id);
+        }
+    }
+
+    public function test_recepcion_no_puede_registrar_efectivo_via_livewire_api_o_servicio(): void
+    {
+        $socio = $this->socioNuevo;
+        $detalle = [
+            'inscripcion_id' => $this->inscripciones[$socio->id]->id,
+            'concepto' => 'Cuota de prueba', 'fecha_inicio' => today()->toDateString(),
+            'fecha_fin' => today()->addMonth()->toDateString(), 'subtotal' => 7500,
+        ];
+        Livewire::actingAs($this->recepcionista)->test(\App\Livewire\Pagos\CrearPago::class, ['socio' => $socio])
+            ->set('detalles', [$detalle])->set('metodo_pago', 'efectivo')->call('guardar')->assertHasErrors('metodo_pago');
+        Livewire::actingAs($this->recepcionista)->test(\App\Livewire\Pagos\CrearPago::class, ['socio' => $socio])
+            ->set('detalles', [$detalle])->call('guardar')->assertHasErrors('referencia');
+        \Laravel\Sanctum\Sanctum::actingAs($this->recepcionista);
+        $this->postJson(route('api.pagos.store'), [
+            'socio_id' => $socio->id, 'metodo_pago' => 'efectivo', 'detalles' => [$detalle],
+        ])->assertUnprocessable()->assertJsonValidationErrors('metodo_pago');
+        $this->postJson(route('api.pagos.store'), [
+            'socio_id' => $socio->id, 'metodo_pago' => 'transferencia', 'detalles' => [$detalle],
+        ])->assertUnprocessable();
+        try {
+            app(\App\Services\PagoService::class)->registrarPago($socio, [$detalle], 'efectivo', $this->recepcionista);
+            $this->fail('Recepción consiguió registrar efectivo desde el servicio.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('no está habilitado', $exception->getMessage());
+        }
+        $this->assertDatabaseCount('pagos', 0);
+        $this->assertDatabaseCount('pago_detalles', 0);
     }
 }

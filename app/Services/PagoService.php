@@ -53,7 +53,7 @@ class PagoService
      *                           - subtotal       (numeric, positivo)
      * @param  string  $medioPago  Clave del medio de pago.
      * @param  User  $operador  Usuario que registra el cobro.
-     * @param  string|null  $referencia  Referencia administrativa opcional.
+     * @param  string|null  $referencia  Referencia de la operación electrónica o recibo de efectivo.
      * @param  string|null  $fechaPago  Fecha del pago (default: hoy).
      *
      * @throws \InvalidArgumentException si algún detalle es inválido.
@@ -70,7 +70,18 @@ class PagoService
         Gate::forUser($operador)->authorize('create', Pago::class);
 
         $this->validarDetalles($detalles);
-        $this->validarMedioPago($medioPago);
+        if (! array_key_exists($medioPago, Pago::mediosParaRegistrar($operador))) {
+            throw new \InvalidArgumentException('El medio de pago no está habilitado para este operador.');
+        }
+
+        $referencia = trim($referencia ?? '');
+        if ($medioPago !== 'efectivo' && $referencia === '') {
+            throw new \InvalidArgumentException('Ingresá la referencia de la operación electrónica acreditada o aprobada.');
+        }
+        if (mb_strlen($referencia) > 100) {
+            throw new \InvalidArgumentException('La referencia admite hasta 100 caracteres.');
+        }
+        $referencia = $referencia === '' ? null : $referencia;
 
         $coberturasSolicitadas = [];
         foreach ($detalles as $det) {
@@ -153,6 +164,8 @@ class PagoService
                 'pago_id' => $pago->id,
                 'socio_id' => $socio->id,
                 'importe' => $importeTotal,
+                'inscripcion_ids' => $inscripcionIds->all(),
+                'fecha_pago' => $fechaPagoFinal,
                 'metodo_pago' => $medioPago,
                 'detalles_count' => count($detalles),
                 'referencia' => $referencia,
@@ -433,22 +446,6 @@ class PagoService
                     "El subtotal del detalle #{$idx} no puede ser negativo."
                 );
             }
-        }
-    }
-
-    /** Valida que el medio de pago sea uno de los admitidos. */
-    private function validarMedioPago(string $medioPago): void
-    {
-        $validos = array_merge(
-            array_keys(Pago::MEDIOS_PAGO),
-            // Compatibilidad con valores históricos
-            ['tarjeta', 'transferencia']
-        );
-
-        if (! in_array($medioPago, $validos, true)) {
-            throw new \InvalidArgumentException(
-                "Medio de pago '{$medioPago}' no reconocido."
-            );
         }
     }
 

@@ -108,6 +108,25 @@ class Solicitud extends Model
         return $this->estado === self::ESTADO_PENDIENTE;
     }
 
+    public function etiquetaResolucion(): string
+    {
+        if ($this->estado === self::ESTADO_RECHAZADA) {
+            return 'Solicitud rechazada';
+        }
+
+        return match ($this->tipo) {
+            self::TIPO_INSCRIPCION => 'Inscripción aprobada',
+            self::TIPO_EXCEPCION_MEDICA => match ($this->datos_solicitud['decision_medica'] ?? null) {
+                'no_requerido' => 'Revisión médica resuelta · No requiere certificado',
+                'requerido' => 'Revisión médica resuelta · Requiere certificado',
+                default => 'Revisión médica resuelta',
+            },
+            self::TIPO_CAMBIO_GRUPO => 'Cambio de grupo aprobado',
+            self::TIPO_BAJA_INSCRIPCION => 'Baja de inscripción aprobada',
+            default => 'Solicitud aprobada',
+        };
+    }
+
     /**
      * Recupera también el formato textual utilizado por las solicitudes de
      * corrección creadas antes de guardar contexto estructurado.

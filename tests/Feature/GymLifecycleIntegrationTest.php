@@ -74,7 +74,10 @@ class GymLifecycleIntegrationTest extends TestCase
         $this->assertSame(0, Pago::count());
         $enrollments = Inscripcion::orderBy('grupo_id')->get();
         $pay = function ($enrollment) use ($reception, $member) {
-            Livewire::actingAs($reception)->test(CrearPago::class, ['socio' => $member])->set('detalles', [['inscripcion_id' => (string) $enrollment->id, 'concepto' => 'Cuota ficticia', 'fecha_inicio' => '2026-11-16', 'fecha_fin' => '2026-11-30', 'subtotal' => '35000']])->call('guardar')->assertHasNoErrors();
+            Livewire::actingAs($reception)->test(CrearPago::class, ['socio' => $member])
+                ->set('referencia', 'OPERACION-'.$enrollment->id)
+                ->set('detalles', [['inscripcion_id' => (string) $enrollment->id, 'concepto' => 'Cuota ficticia', 'fecha_inicio' => '2026-11-16', 'fecha_fin' => '2026-11-30', 'subtotal' => '35000']])
+                ->call('guardar')->assertHasNoErrors();
 
             return Pago::latest('id')->firstOrFail();
         };
