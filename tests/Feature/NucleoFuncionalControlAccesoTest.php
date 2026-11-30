@@ -238,8 +238,9 @@ class NucleoFuncionalControlAccesoTest extends TestCase
                 'fecha_fin' => $this->momento->copy()->endOfMonth()->toDateString(),
                 'subtotal' => 30000,
             ]],
-            'efectivo',
+            'transferencia',
             $this->recepcionista,
+            referencia: 'ACCESO-PRUEBA',
             fechaPago: $this->momento->toDateString()
         );
 

@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class PagoApiController extends Controller
 {
@@ -47,8 +48,8 @@ class PagoApiController extends Controller
         $validated = $request->validate([
             'socio_id' => ['required', 'integer', 'exists:socios,id'],
             'fecha_pago' => ['sometimes', 'date', 'before_or_equal:today'],
-            'metodo_pago' => ['required', 'in:' . implode(',', array_merge(array_keys(Pago::MEDIOS_PAGO), ['tarjeta', 'transferencia']))],
-            'referencia' => ['nullable', 'string', 'max:255'],
+            'metodo_pago' => ['required', Rule::in(array_keys(Pago::mediosParaRegistrar($request->user())))],
+            'referencia' => ['nullable', 'string', 'max:100'],
             'detalles' => ['required', 'array', 'min:1', 'max:20'],
             'detalles.*.inscripcion_id' => ['required', 'integer', 'exists:inscripciones,id'],
             'detalles.*.concepto' => ['required', 'string', 'max:255'],

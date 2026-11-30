@@ -100,6 +100,10 @@ class SolicitudService
                     'revisado_por' => $duena->id,
                     'respuesta_duena' => $respuesta,
                     'fecha_decision' => now(),
+                    'datos_solicitud' => $actual->tipo === Solicitud::TIPO_EXCEPCION_MEDICA
+                        && $decision === Solicitud::ESTADO_APROBADA
+                            ? [...($actual->datos_solicitud ?? []), 'decision_medica' => $decisionMedica]
+                            : $actual->datos_solicitud,
                 ]);
             } elseif ($actual->fresh()->estado !== $decision) {
                 throw new DomainException('La operación funcional produjo un estado de solicitud inesperado.');

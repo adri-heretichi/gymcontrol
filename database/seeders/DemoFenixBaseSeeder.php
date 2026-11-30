@@ -177,7 +177,7 @@ abstract class DemoFenixBaseSeeder extends Seeder
                 'fecha_fin' => $hoy->copy()->addDays(45)->toDateString(),
                 'subtotal' => $disciplina->precio,
             ]],
-            medioPago: 'efectivo',
+            medioPago: 'transferencia',
             operador: $recepcion,
             referencia: $referencia,
             fechaPago: $hoy->toDateString(),

@@ -1,4 +1,4 @@
-<div data-gym-sync="members groups payments medical access clock permissions" class="py-12 bg-slate-50 dark:bg-slate-900 min-h-screen">
+<div data-gym-sync="members groups payments medical access requests clock permissions" class="py-12 bg-slate-50 dark:bg-slate-900 min-h-screen">
     <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-8">
         
         <!-- Mensajes Flash de Retroalimentación -->
@@ -530,6 +530,9 @@
                     @else
                         <!-- Vista para Recepción -->
                         <div class="space-y-4">
+                            @if($ultimaRevisionRecepcion)
+                                <p class="text-sm font-semibold text-indigo-700 dark:text-indigo-300">{{ $ultimaRevisionRecepcion }}</p>
+                            @endif
                             <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
                                 <div>
                                     <span class="block text-2xs font-extrabold uppercase text-slate-400">Estado de trámite</span>

@@ -45,6 +45,9 @@
                         <div>
                             <label for="dni" class="form-label">DNI (Sin puntos ni espacios)</label>
                             <input type="text" id="dni" wire:model="dni" class="form-input">
+                            @if($socioConDni)
+                                <a href="{{ route('socios.show', $socioConDni) }}" class="btn-action-view">Ver ficha existente</a>
+                            @endif
                             @error('dni') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
                         </div>
 
@@ -165,6 +168,11 @@
                                             @error("inscripciones.{$index}.fecha_fin") <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
                                         </div>
                                     </div>
+                                    @if($metodo_pago !== 'efectivo')
+                                        <label for="referencia-{{ $index }}" class="form-label">Referencia de la operación (obligatoria)</label>
+                                        <input id="referencia-{{ $index }}" type="text" wire:model="inscripciones.{{ $index }}.referencia" maxlength="100" class="form-input">
+                                        @error("inscripciones.{$index}.referencia") <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
+                                    @endif
                                     <p class="text-xs text-slate-500">Se registrará un pago independiente para esta inscripción.</p>
                                 @else
                                     <p class="text-xs text-slate-500">Cuota pendiente: no se registrará ningún pago para esta inscripción.</p>
@@ -175,10 +183,14 @@
                     @endforeach
                     <div>
                         <label for="metodo_pago" class="form-label">Medio de los cobros confirmados</label>
-                        <select id="metodo_pago" wire:model="metodo_pago" class="form-input">
+                        <select id="metodo_pago" wire:model.live="metodo_pago" class="form-input">
                             @foreach($mediosPago as $valor => $etiqueta)<option value="{{ $valor }}">{{ $etiqueta }}</option>@endforeach
                         </select>
                         @error('metodo_pago') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
+                        <p class="text-xs text-slate-500">Confirmá solo transferencias acreditadas y operaciones aprobadas por el POS.</p>
+                        @if(auth()->user()->esRecepcionista())
+                            <p class="text-xs text-slate-500">Si el socio paga en efectivo, la administradora registra el cobro.</p>
+                        @endif
                     </div>
                 </section>
 

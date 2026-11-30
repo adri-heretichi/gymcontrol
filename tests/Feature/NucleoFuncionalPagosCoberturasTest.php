@@ -148,7 +148,7 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
         string $inicio,
         string $fin,
         float $monto = 35000,
-        string $medio = 'efectivo'
+        string $medio = 'transferencia'
     ): Pago {
         return $this->pagoService->registrarPago(
             socio: $socio,
@@ -161,6 +161,7 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
             ]],
             medioPago: $medio,
             operador: $this->recepcionista,
+            referencia: 'OPERACION-PRUEBA',
         );
     }
 
@@ -242,7 +243,7 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
             ->assertSet('detalles.0.fecha_fin', now(config('app.timezone'))->endOfMonth()->toDateString())
             ->assertSee('Kickboxing Test');
 
-        $componente->call('guardar')->assertRedirect(route('pagos.index'));
+        $componente->set('referencia', 'OPERACION-FORMULARIO')->call('guardar')->assertRedirect(route('pagos.index'));
 
         $detalle = PagoDetalle::where('inscripcion_id', $inscripcion->id)->firstOrFail();
         $this->assertSame(now(config('app.timezone'))->toDateString(), $detalle->fecha_inicio_cobertura->toDateString());
@@ -325,8 +326,9 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
                     'subtotal'       => 35000,
                 ],
             ],
-            medioPago: 'efectivo',
+            medioPago: 'transferencia',
             operador: $this->recepcionista,
+            referencia: 'OPERACION-PRUEBA',
         );
 
         $this->assertCount(2, $pago->detalles);
@@ -398,8 +400,9 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
                 'fecha_fin' => '2026-11-30',
                 'subtotal' => 35000,
             ]],
-            medioPago: 'efectivo',
+            medioPago: 'transferencia',
             operador: $this->recepcionista,
+            referencia: 'OPERACION-PRUEBA',
         );
     }
 
@@ -540,8 +543,9 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
                 ['inscripcion_id' => $insc1->id, 'concepto' => 'A', 'fecha_inicio' => '2026-11-01', 'fecha_fin' => '2026-11-30', 'subtotal' => 20000],
                 ['inscripcion_id' => $insc2->id, 'concepto' => 'B', 'fecha_inicio' => '2026-11-01', 'fecha_fin' => '2026-11-30', 'subtotal' => 15000],
             ],
-            medioPago: 'efectivo',
+            medioPago: 'transferencia',
             operador: $this->recepcionista,
+            referencia: 'OPERACION-PRUEBA',
         );
 
         $sumaDetalles = $pago->detalles->sum('subtotal');
@@ -558,11 +562,12 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
         $pago = $this->pagoService->registrarPago(
             socio: $socio,
             detalles: [['inscripcion_id' => $insc->id, 'concepto' => 'X', 'fecha_inicio' => '2026-11-01', 'fecha_fin' => '2026-11-30', 'subtotal' => 35000]],
-            medioPago: 'mercadopago',
+            medioPago: 'credito',
             operador: $this->recepcionista,
+            referencia: 'OPERACION-PRUEBA',
         );
 
-        $this->assertEquals('mercadopago', $pago->metodo_pago);
+        $this->assertEquals('credito', $pago->metodo_pago);
     }
 
     /** 11 – Rechazo de fechas inválidas (fin < inicio) */
@@ -577,8 +582,9 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
         $this->pagoService->registrarPago(
             socio: $socio,
             detalles: [['inscripcion_id' => $insc->id, 'concepto' => 'X', 'fecha_inicio' => '2026-11-30', 'fecha_fin' => '2026-11-01', 'subtotal' => 35000]],
-            medioPago: 'efectivo',
+            medioPago: 'transferencia',
             operador: $this->recepcionista,
+            referencia: 'OPERACION-PRUEBA',
         );
     }
 
@@ -594,8 +600,9 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
         $this->pagoService->registrarPago(
             socio: $socio,
             detalles: [['inscripcion_id' => $insc->id, 'concepto' => 'X', 'fecha_inicio' => '2026-11-01', 'fecha_fin' => '2026-11-30', 'subtotal' => -1]],
-            medioPago: 'efectivo',
+            medioPago: 'transferencia',
             operador: $this->recepcionista,
+            referencia: 'OPERACION-PRUEBA',
         );
     }
 

@@ -8,6 +8,7 @@ use App\Models\Pago;
 use App\Models\Socio;
 use App\Services\PagoService;
 use Carbon\Carbon;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Component;
 
@@ -67,6 +68,7 @@ class CrearPago extends Component
     {
         $this->authorize('create', Pago::class);
 
+        $this->metodo_pago = auth()->user()->esDuena() ? 'efectivo' : 'transferencia';
         $this->fecha_pago = Carbon::now(config('app.timezone'))->format('Y-m-d');
         $this->detalles = [$this->detalleVacio()];
 
@@ -278,7 +280,7 @@ class CrearPago extends Component
         return view('livewire.pagos.crear-pago', [
             'socios' => $socios,
             'socioSeleccionado' => $this->socio_id ? Socio::find($this->socio_id) : null,
-            'mediosPago' => Pago::MEDIOS_PAGO,
+            'mediosPago' => Pago::mediosParaRegistrar(auth()->user()),
             'importeTotal' => $this->importeTotal,
         ])->layout('layouts.app');
     }
@@ -340,8 +342,8 @@ class CrearPago extends Component
         $rules = [
             'socio_id' => 'required|exists:socios,id',
             'fecha_pago' => 'required|date',
-            'metodo_pago' => 'required|in:efectivo,debito,credito,mercadopago,tarjeta,transferencia',
-            'referencia' => 'nullable|string|max:100',
+            'metodo_pago' => ['required', Rule::in(array_keys(Pago::mediosParaRegistrar(auth()->user())))],
+            'referencia' => ['required_unless:metodo_pago,efectivo', 'nullable', 'string', 'max:100'],
             'detalles' => 'required|array|min:1',
         ];
 
@@ -364,7 +366,8 @@ class CrearPago extends Component
             'fecha_pago.required' => 'La fecha de pago es obligatoria.',
             'fecha_pago.date' => 'La fecha de pago no es válida.',
             'metodo_pago.required' => 'Seleccioná un medio de pago.',
-            'metodo_pago.in' => 'Medio de pago no reconocido.',
+            'metodo_pago.in' => 'El medio de pago no está habilitado para este operador.',
+            'referencia.required_unless' => 'Ingresá la referencia de la operación electrónica.',
             'detalles.required' => 'Agregá al menos un concepto.',
             'detalles.min' => 'Agregá al menos un concepto.',
         ];

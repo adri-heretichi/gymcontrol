@@ -66,7 +66,8 @@ class RegistroSocioDisciplinasTest extends TestCase
     private function selection(Grupo $group, bool $paid = false, string $end = '2026-11-30'): array
     {
         return ['disciplina_id' => (string) $group->disciplina_id, 'grupo_id' => (string) $group->id,
-            'confirmar_cobro' => $paid, 'fecha_inicio' => '2026-11-13', 'fecha_fin' => $end];
+            'confirmar_cobro' => $paid, 'fecha_inicio' => '2026-11-13', 'fecha_fin' => $end,
+            'referencia' => 'OPERACION-'.$group->id];
     }
 
     private function form(?User $user = null)
@@ -93,11 +94,13 @@ class RegistroSocioDisciplinasTest extends TestCase
             ->set('inscripciones.0.confirmar_cobro', true)
             ->set('inscripciones.0.fecha_inicio', '2026-11-13')
             ->set('inscripciones.0.fecha_fin', '2026-11-30')
+            ->set('inscripciones.0.referencia', 'OPERACION-1')
             ->set('inscripciones.1.disciplina_id', (string) $this->functional->disciplina_id)
             ->set('inscripciones.1.grupo_id', (string) $this->functional->id)
             ->set('inscripciones.1.confirmar_cobro', true)
             ->set('inscripciones.1.fecha_inicio', '2026-11-13')
             ->set('inscripciones.1.fecha_fin', '2026-12-12')
+            ->set('inscripciones.1.referencia', 'OPERACION-2')
             ->assertSee('$30.000,00')->assertSee('$35.000,00')
             ->call('guardar')->assertHasNoErrors();
         $member = Socio::sole();
@@ -132,12 +135,28 @@ class RegistroSocioDisciplinasTest extends TestCase
         $this->assertFalse(app(CredencialService::class)->evaluarRequisitosEmision($member)['habilitado']);
     }
 
+    public function test_reception_cannot_register_cash_or_an_electronic_payment_without_reference_during_registration(): void
+    {
+        $this->form()->set('inscripciones', [$this->selection($this->kids, true)])
+            ->set('metodo_pago', 'efectivo')->call('guardar')->assertHasErrors('metodo_pago');
+        $this->form()->set('inscripciones', [$this->selection($this->kids, true)])
+            ->set('inscripciones.0.referencia', ' ')->call('guardar')->assertHasErrors('inscripciones.0.referencia');
+
+        $this->assertDatabaseCount('socios', 0);
+        $this->assertDatabaseCount('inscripciones', 0);
+        $this->assertDatabaseCount('pagos', 0);
+    }
+
     public function test_one_paid_discipline_enables_only_its_access_and_a_later_payment_preserves_shared_credentials(): void
     {
         $this->form($this->owner)->set('decision_medica', 'no_requerido')
             ->set('inscripciones', [$this->selection($this->kids, true), $this->selection($this->functional)])
             ->call('guardar')->assertHasNoErrors();
         $member = Socio::sole();
+        $this->assertSame('sin_emitir', $member->estado_credencial);
+        Livewire::actingAs($this->owner)->test(VerSocio::class, ['socio' => $member])
+            ->call('emitirCredenciales')->assertHasNoErrors();
+        $member->refresh();
         $this->assertSame('activo', $member->estado_credencial);
         $control = app(ControlAccesoService::class);
         $allowed = $control->evaluarAcceso($member->pin, ControlAccesoService::METODO_PIN, $this->kids->id, Carbon::parse('2026-11-16 09:15:00', config('app.timezone')));
@@ -149,6 +168,7 @@ class RegistroSocioDisciplinasTest extends TestCase
         $enrollment = $member->inscripciones()->where('grupo_id', $this->functional->id)->sole();
         Livewire::actingAs($this->reception)->test(CrearPago::class, ['socio' => $member])
             ->set('detalles.0.inscripcion_id', $enrollment->id)->assertSet('detalles.0.subtotal', '35000.00')
+            ->set('referencia', 'OPERACION-RENOVACION')
             ->call('guardar')->assertHasNoErrors()->assertRedirect(route('pagos.index'));
         $member->refresh();
         $this->assertSame($credentialDigest, hash('sha256', $member->pin . '|' . $member->qr_token));
