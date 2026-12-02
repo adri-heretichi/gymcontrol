@@ -250,7 +250,7 @@ class PagoBusinessRulesTest extends TestCase
             ->set('detalles', [$detalle])->set('metodo_pago', 'efectivo')->call('guardar')->assertHasErrors('metodo_pago');
         Livewire::actingAs($this->recepcionista)->test(\App\Livewire\Pagos\CrearPago::class, ['socio' => $socio])
             ->set('detalles', [$detalle])->call('guardar')->assertHasErrors('referencia');
-        \Laravel\Sanctum\Sanctum::actingAs($this->recepcionista);
+        \Laravel\Sanctum\Sanctum::actingAs($this->recepcionista, \App\Support\PermisosApi::RECEPCION);
         $this->postJson(route('api.pagos.store'), [
             'socio_id' => $socio->id, 'metodo_pago' => 'efectivo', 'detalles' => [$detalle],
         ])->assertUnprocessable()->assertJsonValidationErrors('metodo_pago');
