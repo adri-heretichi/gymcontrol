@@ -23,6 +23,10 @@ class ControlAccesoApiController extends Controller
             'grupo_id' => ['nullable', 'integer', 'exists:grupos,id'],
         ]);
 
+        if ($datos['metodo'] === ControlAccesoService::METODO_PIN) {
+            Gate::authorize('operar-acceso-manual');
+        }
+
         $resultado = $datos['accion'] === 'ingreso'
             ? $controlAcceso->registrarIngreso(
                 identificador: $datos['identificador'],
