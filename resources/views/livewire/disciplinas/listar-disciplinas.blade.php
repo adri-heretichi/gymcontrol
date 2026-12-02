@@ -1,4 +1,4 @@
-<div class="py-12 bg-slate-50 dark:bg-slate-900 min-h-screen">
+<div data-gym-sync="groups permissions" class="py-12 bg-slate-50 dark:bg-slate-900 min-h-screen">
     <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
 
         <!-- Mensajes Flash de Retroalimentación -->
@@ -69,6 +69,9 @@
                                 <!-- Nombre -->
                                 <td class="custom-table-td font-bold text-slate-900 dark:text-white">
                                     {{ $disciplina->nombre }}
+                                    @if($disciplina->precio !== null)
+                                        <span class="block text-xs text-slate-600 dark:text-slate-300">Cuota: ${{ number_format((float) $disciplina->precio, 2, ',', '.') }}</span>
+                                    @endif
                                 </td>
                                 <!-- Descripción -->
                                 <td class="custom-table-td text-slate-600 dark:text-slate-400 max-w-xs truncate">
