@@ -1,4 +1,4 @@
-<div>
+<div data-gym-sync="payments members groups clock permissions">
     {{-- ── Título ──────────────────────────────────────────────────────────────── --}}
     <x-slot name="header">
         <div class="flex items-center justify-between">
@@ -73,7 +73,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Medio de pago</label>
-                    <select wire:model="metodo_pago"
+                    <select wire:model.live="metodo_pago"
                             class="w-full border-gray-300 rounded shadow-sm focus:ring focus:ring-blue-200">
                         @foreach($mediosPago as $valor => $etiqueta)
                             <option value="{{ $valor }}">{{ $etiqueta }}</option>
@@ -82,12 +82,17 @@
                     @error('metodo_pago') <p class="text-red-600 text-sm mt-1">{{ $message }}</p> @enderror
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Referencia (opcional)</label>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">{{ $metodo_pago === 'efectivo' ? 'Referencia (opcional)' : 'Número de operación (obligatorio)' }}</label>
                     <input type="text" wire:model="referencia" maxlength="100"
-                           placeholder="Nro. recibo, nota, etc."
+                           placeholder="{{ $metodo_pago === 'efectivo' ? 'Número de recibo o nota' : 'Número de operación y billetera, si corresponde' }}"
                            class="w-full border-gray-300 rounded shadow-sm focus:ring focus:ring-blue-200">
+                    @error('referencia') <p class="text-red-600 text-sm mt-1">{{ $message }}</p> @enderror
                 </div>
             </div>
+            <p class="text-sm text-gray-600">Registrá únicamente transferencias acreditadas y operaciones aprobadas por el POS.</p>
+            @if(auth()->user()->esRecepcionista())
+                <p class="text-sm text-gray-600">Para cobrar en efectivo, consultá el importe y derivá a la administradora.</p>
+            @endif
 
             {{-- ── 3. Conceptos / Detalles ─────────────────────────────────────── --}}
             <div>

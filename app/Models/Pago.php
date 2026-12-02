@@ -13,17 +13,23 @@ class Pago extends Model
 
     protected $table = 'pagos';
 
-    /**
-     * Medios de pago válidos.
-     * Compatibilidad: valores históricos como 'tarjeta' o 'transferencia' siguen siendo
-     * aceptados en la base, pero los nuevos registros usan los valores normalizados.
-     */
+    /** Etiquetas del historial, incluidos los medios legados. */
     public const MEDIOS_PAGO = [
         'efectivo'     => 'Efectivo',
         'debito'       => 'Tarjeta de débito',
         'credito'      => 'Tarjeta de crédito',
         'mercadopago'  => 'Mercado Pago',
+        'transferencia' => 'Transferencia',
+        'tarjeta' => 'Tarjeta',
     ];
+
+    public static function mediosParaRegistrar(User $operador): array
+    {
+        $electronicos = ['transferencia', 'debito', 'credito'];
+        $medios = $operador->esDuena() ? ['efectivo', ...$electronicos] : $electronicos;
+
+        return array_intersect_key(self::MEDIOS_PAGO, array_flip($medios));
+    }
 
     public const ESTADO_ACTIVO  = 'activo';
     public const ESTADO_ANULADO = 'anulado';

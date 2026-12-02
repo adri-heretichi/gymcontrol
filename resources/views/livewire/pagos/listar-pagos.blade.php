@@ -1,7 +1,7 @@
-<div>
+<div data-gym-sync="payments members groups clock permissions">
     <x-slot name="header">
         <div class="flex items-center justify-between">
-            <h2 class="text-xl font-semibold leading-tight text-gray-800">Pagos y Coberturas</h2>
+            <h2 class="text-xl font-semibold leading-tight text-gray-900 dark:text-white">Pagos y Coberturas</h2>
             @can('create', \App\Models\Pago::class)
                 <a href="{{ route('pagos.create-general') }}"
                    class="px-4 py-2 bg-blue-600 text-white rounded text-sm hover:bg-blue-700">
@@ -34,21 +34,20 @@
         <div class="bg-white shadow rounded-lg px-6 py-4">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                 <input type="text" wire:model.live="buscar" placeholder="Buscar socio (nombre, DNI)…"
-                       class="border-gray-300 rounded shadow-sm text-sm">
+                       class="min-w-0 border-gray-400 bg-white text-gray-900 rounded shadow-sm text-sm">
 
                 <select wire:model.live="filtroMetodo"
-                        class="border-gray-300 rounded shadow-sm text-sm">
+                        class="min-w-0 border-gray-400 bg-white text-gray-900 rounded shadow-sm text-sm">
                     <option value="">Todos los medios</option>
                     @foreach($mediosPago as $v => $label)
                         <option value="{{ $v }}">{{ $label }}</option>
                     @endforeach
                     <option value="tarjeta">Tarjeta (histórico)</option>
-                    <option value="transferencia">Transferencia (histórico)</option>
                 </select>
 
                 @if($esDuena)
                     <select wire:model.live="filtroEstado"
-                            class="border-gray-300 rounded shadow-sm text-sm">
+                            class="min-w-0 border-gray-400 bg-white text-gray-900 rounded shadow-sm text-sm">
                         <option value="">Todos los estados</option>
                         <option value="activo">Activos</option>
                         <option value="anulado">Anulados</option>
@@ -56,9 +55,9 @@
 
                     <div class="flex gap-2">
                         <input type="date" wire:model.live="filtroDesde"
-                               class="flex-1 border-gray-300 rounded shadow-sm text-xs">
+                               class="flex-1 min-w-0 border-gray-400 bg-white text-gray-900 rounded shadow-sm text-xs">
                         <input type="date" wire:model.live="filtroHasta"
-                               class="flex-1 border-gray-300 rounded shadow-sm text-xs">
+                               class="flex-1 min-w-0 border-gray-400 bg-white text-gray-900 rounded shadow-sm text-xs">
                     </div>
                 @endif
             </div>
@@ -76,8 +75,8 @@
                         <th class="px-4 py-3 text-right font-semibold text-gray-600">Total</th>
                         <th class="px-4 py-3 text-left font-semibold text-gray-600">Medio</th>
                         <th class="px-4 py-3 text-left font-semibold text-gray-600">Operador</th>
+                        <th class="px-4 py-3 text-left font-semibold text-gray-600">Estado del cobro</th>
                         @if($esDuena)
-                            <th class="px-4 py-3 text-left font-semibold text-gray-600">Estado</th>
                             <th class="px-4 py-3 text-left font-semibold text-gray-600">Acciones</th>
                         @endif
                     </tr>
@@ -116,17 +115,17 @@
                                             <span class="font-semibold text-gray-700 ml-1">
                                                 · ${{ number_format($det->subtotal, 2, ',', '.') }}
                                             </span>
-                                            @php($estadoTemporal = $det->estadoTemporal())
-                                            <span class="ml-1 {{ $estadoTemporal === 'vigente' ? 'text-green-600' : ($estadoTemporal === 'proxima' ? 'text-blue-600' : 'text-gray-400') }}">
-                                                {{ ['vigente' => 'Vigente', 'proxima' => 'Próxima', 'vencida' => 'Vencida'][$estadoTemporal] }}
+                                            @php($estadoTemporal = $pago->estaAnulado() || $det->estado_cobertura === 'suspendida' ? 'suspendida' : $det->estadoTemporal())
+                                            <span class="ml-1 {{ $estadoTemporal === 'vigente' ? 'text-green-600' : ($estadoTemporal === 'proxima' ? 'text-blue-600' : 'text-gray-600') }}">
+                                                {{ ['vigente' => 'Vigente', 'proxima' => 'Próxima', 'vencida' => 'Vencida', 'suspendida' => 'Suspendida'][$estadoTemporal] }}
                                             </span>
                                         </div>
                                     @endforeach
                                 @else
-                                    <span class="text-xs text-gray-400 italic">Sin detalles (pago histórico)</span>
+                                    <span class="text-xs text-gray-600 italic">Sin detalles (pago histórico)</span>
                                 @endif
                                 @if($pago->referencia)
-                                    <span class="text-xs text-gray-400 block mt-1">Ref: {{ $pago->referencia }}</span>
+                                    <span class="text-xs text-gray-600 block mt-1">Ref: {{ $pago->referencia }}</span>
                                 @endif
                             </td>
 
@@ -145,17 +144,18 @@
                                 {{ $pago->operador?->name ?? '(sistema)' }}
                             </td>
 
-                            @if($esDuena)
-                                {{-- Estado --}}
+                            {{-- Estado --}}
                                 <td class="px-4 py-3">
                                     @if($pago->estaAnulado())
                                         <span class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-medium">
                                             Anulado
                                         </span>
+                                        @if($esDuena)
                                         <span class="block text-xs text-gray-500 mt-1">
                                             por {{ $pago->anuladoPor?->name }} —
                                             {{ $pago->anulado_at?->format('d/m/Y') }}
                                         </span>
+                                        @endif
                                     @else
                                         <span class="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">
                                             Activo
@@ -163,6 +163,7 @@
                                     @endif
                                 </td>
 
+                            @if($esDuena)
                                 {{-- Acciones --}}
                                 <td class="px-4 py-3">
                                     @if($pago->estaActivo())
@@ -176,7 +177,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ $esDuena ? 9 : 7 }}" class="px-4 py-8 text-center text-gray-400 italic">
+                            <td colspan="{{ $esDuena ? 9 : 8 }}" class="px-4 py-8 text-center text-gray-600 italic">
                                 No se encontraron pagos.
                             </td>
                         </tr>
@@ -208,7 +209,7 @@
                         </label>
                         <textarea wire:model="motivoAnulacion" rows="3" maxlength="500"
                                   placeholder="Descripción del error o corrección administrativa…"
-                                  class="w-full border-gray-300 rounded shadow-sm text-sm"></textarea>
+                                  class="w-full min-w-0 border-gray-400 bg-white text-gray-900 rounded shadow-sm text-sm"></textarea>
                         @error('motivoAnulacion') <p class="text-red-600 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
 

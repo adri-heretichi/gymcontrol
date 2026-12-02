@@ -1,7 +1,7 @@
-<div>
+<div data-gym-sync="payments members groups clock permissions">
     <x-slot name="header">
         <div class="flex items-center justify-between">
-            <h2 class="text-xl font-semibold leading-tight text-gray-800">
+            <h2 class="text-xl font-semibold leading-tight text-gray-900 dark:text-white">
                 Coberturas de {{ $socio->nombre }} {{ $socio->apellido }}
             </h2>
             <a href="{{ route('socios.show', $socio) }}" class="text-sm text-blue-600 hover:underline">
@@ -11,9 +11,9 @@
     </x-slot>
 
     <div class="py-6 mx-auto max-w-4xl sm:px-6 lg:px-8">
-        <div class="bg-white shadow rounded-lg overflow-hidden">
+        <div class="bg-white shadow rounded-lg overflow-x-auto">
             @if(empty($coberturas))
-                <div class="px-6 py-8 text-center text-gray-400 italic">
+                <div class="px-6 py-8 text-center text-gray-600 italic">
                     El socio no tiene inscripciones activas.
                 </div>
             @else
@@ -25,7 +25,7 @@
                             <th class="px-4 py-3 text-left font-semibold text-gray-600">Cobertura</th>
                             <th class="px-4 py-3 text-right font-semibold text-gray-600">Importe abonado</th>
                             <th class="px-4 py-3 text-left font-semibold text-gray-600">Vence</th>
-                            <th class="px-4 py-3 text-left font-semibold text-gray-600">Estado</th>
+                            <th class="px-4 py-3 text-left font-semibold text-gray-600">Vigencia</th>
                             <th class="px-4 py-3 text-left font-semibold text-gray-600">Acción</th>
                         </tr>
                     </thead>
@@ -48,7 +48,7 @@
                                         –
                                         {{ \Carbon\Carbon::parse($cob['fecha_fin'])->format('d/m/Y') }}
                                     @else
-                                        <span class="text-gray-400 italic">Sin cobertura</span>
+                                        <span class="text-gray-600 italic">Sin cobertura</span>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-right text-xs font-semibold text-gray-700 whitespace-nowrap">
@@ -93,7 +93,7 @@
             @endif
         </div>
 
-        <p class="text-xs text-gray-400 text-center mt-4">
+        <p class="text-xs text-gray-600 text-center mt-4">
             Estado económico por inscripción. El vencimiento de cuota no afecta las credenciales.
         </p>
     </div>
