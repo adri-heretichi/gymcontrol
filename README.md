@@ -26,7 +26,13 @@ Recepción no administra operadores ni resuelve solicitudes o decisiones médica
 
 Los grupos admiten hasta 15 inscripciones confirmadas y horarios configurables de lunes a viernes, dentro de los turnos 08:00–12:00 y 15:00–20:00. Un socio puede tener varias inscripciones sin superposición. Cada una conserva su importe, cobertura y vencimiento. Una cobertura futura o el pago de otra disciplina no habilitan el acceso. No se registran cobros sin confirmación del dinero recibido.
 
-La dueña decide individualmente si el certificado médico es requerido y, cuando corresponde, debe aprobarlo. El PIN tiene seis dígitos y el QR es persistente: se emiten cuando se cumplen los requisitos y no se regeneran al vencer una cuota. Las permanencias superiores a 24 horas requieren revisión; se permiten salidas válidas que cruzan medianoche y se excluyen las anomalías del promedio.
+La dueña decide individualmente si el certificado médico es requerido y, cuando corresponde, debe aprobarlo. Cuando se cumplen los requisitos, pulsa **Emitir credenciales** en la ficha. El PIN de seis dígitos y el QR se conservan al vencer o renovar la cuota. **Imprimir Tarjeta** abre el PDF con el QR activo.
+
+Cada grupo admite el ingreso físico desde cinco minutos antes del inicio hasta treinta minutos después, inclusive, con la hora de fin de la clase como límite excluyente. El margen de anticipación está en `ControlAccesoService::ANTICIPACION_INGRESO_MINUTOS`. La asistencia a clase conserva su registro y su tolerancia de puntualidad.
+
+A las 00:00 de Formosa, el programador cierra las permanencias abiertas de días anteriores y recupera las pendientes si estuvo detenido. El historial muestra el momento del cierre y el motivo «Cierre automático · salida no registrada». Las salidas reales registradas conservan su duración. La duración queda desconocida para los cierres automáticos.
+
+Recepción puede cobrar por transferencia acreditada, débito y crédito aprobados por el POS. Las operaciones electrónicas requieren su referencia. Si el socio paga en efectivo, Recepción consulta el importe y deriva el cobro a la administradora. Hasta que se registre el cobro, la cuota sigue pendiente. En **Pagos → Pagos y Coberturas** se pueden consultar el socio, la inscripción, el importe, la fecha, el medio, la referencia y el operador.
 
 ## Requisitos en Windows
 
@@ -143,6 +149,29 @@ DatabaseSeeder ejecuta únicamente UserSeeder y DisciplinaSeeder. Una instalaci�
 
 Los seeders históricos de socios, membresías y movimientos quedan fuera de la ejecución normal; no ejecutarlos sobre bases existentes. No se precargan los ocho grupos ficticios: sus grupos y horarios se configuran desde Membresías según lo autorizado por la dueña.
 
+### Práctica local de exposición Fénix
+
+Actualizá tu copia a `develop` e iniciá MySQL desde el panel de XAMPP. Conservá el `DB_DATABASE` y las credenciales que ya tenés en tu `.env`. Confirmá que el entorno sea local, que la conexión MySQL apunte a `127.0.0.1`, `localhost` o `::1` y agregá la variable de habilitación:
+
+```dotenv
+APP_ENV=local
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+GYMCONTROL_DEMO_SEED=SI_SOLO_DEMO
+```
+
+La carga requiere que las cuentas originales de la dueña y la recepcionista ya existan. Desde la carpeta del proyecto, ejecutá:
+
+```powershell
+php artisan config:clear
+php artisan migrate
+php artisan db:seed --class=DemoFenixDefensaSeeder
+```
+
+La carga reutiliza las cuatro disciplinas de Fénix si ya existen y agrega 7 grupos, 39 socios, 38 inscripciones, 22 pagos, 3 certificados ficticios y 19 credenciales. Conserva los datos previos y las cuentas con sus contraseñas. HC queda con 15 de 15 plazas. S02 conserva su credencial con la cuota vencida, S06 tiene dos inscripciones con un solo pago, S08 queda listo para revocar y S40 queda disponible para el alta en vivo.
+
+Si un identificador reservado ya está ocupado, el comando muestra el conflicto y revierte la carga. Cuando la exposición ya se cargó, volver a ejecutar el comando conserva el estado de la práctica, incluidos los cambios hechos en vivo.
+
 ## Iniciar Laravel, Vite, Reverb y el worker
 
 Configurar la comunicación únicamente local en `.env`:
@@ -167,7 +196,7 @@ php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
 
 Conservar las referencias VITE_REVERB_* de `.env.example`. La clave pública, host, puerto y esquema del cliente deben coincidir con el servidor. Nunca exponer REVERB_APP_SECRET ni APP_KEY mediante VITE_*. Si cambia la configuración, reiniciar los procesos afectados y recompilar los recursos.
 
-Abrir cuatro terminales PowerShell ubicadas en esta instalación:
+Abrir cinco terminales PowerShell ubicadas en esta instalación:
 
 ```powershell
 # Terminal 1: aplicación
@@ -187,6 +216,11 @@ php artisan reverb:start --host=127.0.0.1 --port=8080
 ```powershell
 # Terminal 4: cola de notificaciones
 php artisan queue:work database --queue=realtime,default --tries=3
+```
+
+```powershell
+# Terminal 5: programador de cierres automáticos
+php artisan schedule:work
 ```
 
 Si un puerto está ocupado, elegir uno libre y ajustar las variables correspondientes. No cerrar procesos de otras instalaciones. Para probar recursos compilados, detener el servidor de Vite y ejecutar `npm.cmd run build`.
@@ -247,3 +281,11 @@ Se conservan exportación PDF, tarjeta de socio, API autenticada con Laravel San
 | Adriana Heretichi | Integración y desarrollo Full Stack |
 
 Proyecto académico — 2026. Laravel · Livewire · Tailwind CSS.
+
+## Revisión local de tiempo real
+
+La auditoría y los límites de la verificación en el clon aislado están en [AUDITORIA_TIEMPO_REAL_FENIX.md](AUDITORIA_TIEMPO_REAL_FENIX.md). Las pruebas de ingreso autorizado y salida real requieren un horario válido y no están aprobadas visualmente todavía.
+
+Validación final del clon aislado: 460 pruebas Laravel y 2.257 aserciones, seis pruebas JavaScript y compilación Vite aprobadas. La auditoría distingue las comprobaciones reales de Chrome y los recorridos de tiempo controlado; el ingreso autorizado y la salida real siguen pendientes de un horario válido.
+
+Presentación médica: el documento cargado queda pendiente; su aprobación o rechazo es un paso explícito exclusivo de la dueña. Recepción sólo ve la habilitación operativa. En grupos llenos, el formulario de inscripción permite registrar una espera explícita sin ocupar plaza; la incorporación posterior requiere autorización de la dueña.
