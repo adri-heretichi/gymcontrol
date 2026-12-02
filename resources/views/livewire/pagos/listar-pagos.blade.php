@@ -214,6 +214,18 @@
                         @error('motivoAnulacion') <p class="text-red-600 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
 
+                    @if($anulacionRequiereConfirmacionExtra)
+                        <div class="mb-4 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                            <p class="font-semibold">Este pago tiene más de 30 días.</p>
+                            <p class="mt-1">Anularlo puede afectar coberturas y reportes ya cerrados. Detallá el motivo (al menos {{ \App\Services\PagoService::MINIMO_MOTIVO_DETALLADO }} caracteres) y confirmá.</p>
+                            <label class="mt-2 flex items-start gap-2">
+                                <input type="checkbox" wire:model="confirmoAnulacionAntigua" class="mt-0.5 rounded border-gray-300">
+                                <span>Confirmo que quiero anular un pago de más de 30 días.</span>
+                            </label>
+                            @error('confirmoAnulacionAntigua') <p class="text-red-600 text-xs mt-1">{{ $message }}</p> @enderror
+                        </div>
+                    @endif
+
                     <p class="text-xs text-gray-500 mb-4">
                         El pago no se eliminará. Quedará marcado como anulado y auditado.
                         Las coberturas asociadas quedarán suspendidas.

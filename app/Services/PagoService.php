@@ -11,6 +11,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -38,6 +39,17 @@ class PagoService
 
     /** Margen de tolerancia en días para detectar superposición de coberturas. */
     private const TOLERANCIA_SUPERPOSICION_DIAS = 0;
+
+    /** Cobertura máxima por ítem de pago. */
+    public const MESES_MAXIMOS_POR_PAGO = 3;
+
+    /** La cobertura no puede empezar más de estos días antes de la fecha de pago. */
+    public const DIAS_MAXIMOS_COBERTURA_RETROACTIVA = 30;
+
+    /** Anular pagos más viejos que esto exige confirmación extra y motivo detallado. */
+    public const DIAS_ANULACION_SIN_CONFIRMACION = 30;
+
+    public const MINIMO_MOTIVO_DETALLADO = 30;
 
     // ─── 1. Registro de pagos ──────────────────────────────────────────────────
 
@@ -100,19 +112,39 @@ class PagoService
             ? Carbon::parse($fechaPago)->toDateString()
             : Carbon::now(config('app.timezone'))->toDateString();
 
+        $this->validarCoberturaCoherente($detalles, $fechaPagoFinal);
+
         $importeTotal = collect($detalles)->sum('subtotal');
         $inscripcionIds = collect($detalles)->pluck('inscripcion_id')->map(fn ($id) => (int) $id)->unique()->sort()->values();
 
-        return DB::transaction(function () use (
+        $registrar = fn () => DB::transaction(function () use (
             $socio, $detalles, $medioPago, $operador, $referencia,
             $fechaPagoFinal, $importeTotal, $inscripcionIds
         ) {
+            $this->verificarReferenciaUnica($medioPago, $referencia);
+
             $inscripciones = Inscripcion::query()
+                ->with('grupo.disciplina')
                 ->whereIn('id', $inscripcionIds)
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
+
+            $ajustes = [];
+            foreach ($detalles as $i => $det) {
+                $inscripcion = $inscripciones->get((int) $det['inscripcion_id']);
+                $detalles[$i] = $this->evaluarAjusteDeImporte($det, $inscripcion, $i + 1);
+                if ($detalles[$i]['motivo_ajuste'] !== null) {
+                    $ajustes[] = [
+                        'inscripcion_id' => (int) $det['inscripcion_id'],
+                        'precio_referencia' => $detalles[$i]['precio_referencia'],
+                        'importe' => (float) $det['subtotal'],
+                        'motivo' => $detalles[$i]['motivo_ajuste'],
+                        'detalle' => $detalles[$i]['motivo_ajuste_detalle'],
+                    ];
+                }
+            }
 
             foreach ($detalles as $det) {
                 $inscripcion = $inscripciones->get((int) $det['inscripcion_id']);
@@ -156,6 +188,9 @@ class PagoService
                     'fecha_fin_cobertura' => $det['fecha_fin'],
                     'subtotal' => $det['subtotal'],
                     'estado_cobertura' => PagoDetalle::COBERTURA_VIGENTE,
+                    'precio_referencia' => $det['precio_referencia'],
+                    'motivo_ajuste' => $det['motivo_ajuste'],
+                    'motivo_ajuste_detalle' => $det['motivo_ajuste_detalle'],
                 ]);
             }
 
@@ -169,10 +204,26 @@ class PagoService
                 'metodo_pago' => $medioPago,
                 'detalles_count' => count($detalles),
                 'referencia' => $referencia,
+                'ajustes_de_importe' => count($ajustes),
             ]);
+
+            if ($ajustes !== []) {
+                $this->registrarAuditoria($operador, 'pago_con_importe_ajustado', $pago, [
+                    'pago_id' => $pago->id,
+                    'socio_id' => $socio->id,
+                    'ajustes' => $ajustes,
+                ]);
+            }
 
             return $pago->fresh(['detalles']);
         });
+
+        if ($referencia === null || $medioPago === 'efectivo') {
+            return $registrar();
+        }
+
+        // Serializa los cobros con el mismo número de operación para que dos cargas simultáneas no lo dupliquen.
+        return Cache::lock('gym:pago:referencia:'.sha1(self::normalizarReferencia($referencia)), 15)->block(10, $registrar);
 
     }
 
@@ -337,7 +388,7 @@ class PagoService
      * NO borra el pago. Lo marca como 'anulado' y queda auditado.
      * Las coberturas derivadas quedan con estado 'suspendida'.
      */
-    public function anularPago(Pago $pago, User $duena, string $motivo): Pago
+    public function anularPago(Pago $pago, User $duena, string $motivo, bool $confirmacionExtra = false): Pago
     {
         Gate::forUser($duena)->authorize('anular', $pago);
 
@@ -349,7 +400,17 @@ class PagoService
             throw new \InvalidArgumentException('El motivo de anulación es obligatorio.');
         }
 
-        return DB::transaction(function () use ($pago, $duena, $motivo) {
+        $antiguedad = $this->antiguedadEnDias($pago);
+        if ($this->requiereConfirmacionExtraParaAnular($pago)) {
+            if (! $confirmacionExtra) {
+                throw new \DomainException('Este pago tiene más de '.self::DIAS_ANULACION_SIN_CONFIRMACION.' días: confirmá la anulación de forma explícita.');
+            }
+            if (mb_strlen(trim($motivo)) < self::MINIMO_MOTIVO_DETALLADO) {
+                throw new \DomainException('Para anular un pago de más de '.self::DIAS_ANULACION_SIN_CONFIRMACION.' días detallá el motivo (al menos '.self::MINIMO_MOTIVO_DETALLADO.' caracteres).');
+            }
+        }
+
+        return DB::transaction(function () use ($pago, $duena, $motivo, $antiguedad, $confirmacionExtra) {
             $pago->update([
                 'estado' => Pago::ESTADO_ANULADO,
                 'anulado_por' => $duena->id,
@@ -365,6 +426,8 @@ class PagoService
                 'socio_id' => $pago->socio_id,
                 'importe' => $pago->importe,
                 'motivo' => $motivo,
+                'antiguedad_dias' => $antiguedad,
+                'confirmacion_extra' => $confirmacionExtra && $antiguedad > self::DIAS_ANULACION_SIN_CONFIRMACION,
             ]);
 
             return $pago->fresh();
@@ -399,7 +462,122 @@ class PagoService
         ];
     }
 
+    public function requiereConfirmacionExtraParaAnular(Pago $pago): bool
+    {
+        return $this->antiguedadEnDias($pago) > self::DIAS_ANULACION_SIN_CONFIRMACION;
+    }
+
+    private function antiguedadEnDias(Pago $pago): int
+    {
+        return (int) Carbon::parse($pago->fecha_pago)->startOfDay()
+            ->diffInDays(Carbon::now(config('app.timezone'))->startOfDay(), false);
+    }
+
     // ─── Validaciones internas ─────────────────────────────────────────────────
+
+    public static function normalizarReferencia(string $referencia): string
+    {
+        return mb_strtoupper(str_replace(' ', '', trim($referencia)));
+    }
+
+    /**
+     * Un mismo número de operación no puede repetirse en pagos electrónicos activos.
+     */
+    private function verificarReferenciaUnica(string $medioPago, ?string $referencia): void
+    {
+        if ($medioPago === 'efectivo' || $referencia === null) {
+            return;
+        }
+
+        $existente = Pago::query()
+            ->where('estado', Pago::ESTADO_ACTIVO)
+            ->where('metodo_pago', '!=', 'efectivo')
+            ->whereNotNull('referencia')
+            ->whereRaw("REPLACE(UPPER(referencia), ' ', '') = ?", [self::normalizarReferencia($referencia)])
+            ->lockForUpdate()
+            ->first(['id']);
+
+        if ($existente) {
+            throw new \DomainException("El número de operación {$referencia} ya está registrado en el pago #{$existente->id}. Revisá la referencia.");
+        }
+    }
+
+    /**
+     * Cobertura coherente: como máximo 3 meses por ítem y sin empezar más de 30 días antes del pago.
+     */
+    private function validarCoberturaCoherente(array $detalles, string $fechaPago): void
+    {
+        $limiteInicio = Carbon::parse($fechaPago)->subDays(self::DIAS_MAXIMOS_COBERTURA_RETROACTIVA)->startOfDay();
+
+        foreach (array_values($detalles) as $i => $det) {
+            $n = $i + 1;
+            $inicio = Carbon::parse($det['fecha_inicio'])->startOfDay();
+            $fin = Carbon::parse($det['fecha_fin'])->startOfDay();
+
+            if ($inicio->lt($limiteInicio)) {
+                throw new \InvalidArgumentException("La cobertura del ítem #{$n} no puede empezar más de ".self::DIAS_MAXIMOS_COBERTURA_RETROACTIVA.' días antes de la fecha de pago.');
+            }
+
+            if ($fin->gte($inicio->copy()->addMonthsNoOverflow(self::MESES_MAXIMOS_POR_PAGO))) {
+                throw new \InvalidArgumentException("La cobertura del ítem #{$n} supera los ".self::MESES_MAXIMOS_POR_PAGO.' meses permitidos por pago.');
+            }
+        }
+    }
+
+    /**
+     * Si el importe no coincide con el precio de la disciplina por los meses cubiertos,
+     * exige un motivo (descuento, beca u otro).
+     */
+    private function evaluarAjusteDeImporte(array $det, ?Inscripcion $inscripcion, int $n): array
+    {
+        $motivo = is_string($det['motivo_ajuste'] ?? null) ? trim($det['motivo_ajuste']) : '';
+        $detalleMotivo = is_string($det['motivo_ajuste_detalle'] ?? null) ? trim($det['motivo_ajuste_detalle']) : '';
+
+        $det['precio_referencia'] = null;
+        $det['motivo_ajuste'] = null;
+        $det['motivo_ajuste_detalle'] = null;
+
+        $precio = $inscripcion?->grupo?->disciplina?->precio;
+        if ($precio === null) {
+            return $det;
+        }
+
+        $esperado = round((float) $precio * $this->mesesCubiertos($det['fecha_inicio'], $det['fecha_fin']), 2);
+        $det['precio_referencia'] = $esperado;
+        if (abs($esperado - (float) $det['subtotal']) < 0.01) {
+            return $det;
+        }
+
+        if (! array_key_exists($motivo, PagoDetalle::MOTIVOS_AJUSTE)) {
+            throw new \InvalidArgumentException(sprintf(
+                'El importe del ítem #%d ($%s) no coincide con el precio de la disciplina ($%s). Indicá el motivo: descuento, beca u otro.',
+                $n,
+                number_format((float) $det['subtotal'], 2, ',', '.'),
+                number_format($esperado, 2, ',', '.')
+            ));
+        }
+
+        if ($motivo === 'otro' && mb_strlen($detalleMotivo) < 5) {
+            throw new \InvalidArgumentException("Detallá el motivo del ajuste del ítem #{$n}.");
+        }
+
+        if (mb_strlen($detalleMotivo) > 255) {
+            throw new \InvalidArgumentException("El detalle del motivo del ítem #{$n} admite hasta 255 caracteres.");
+        }
+
+        $det['motivo_ajuste'] = $motivo;
+        $det['motivo_ajuste_detalle'] = $detalleMotivo !== '' ? $detalleMotivo : null;
+
+        return $det;
+    }
+
+    private function mesesCubiertos(string $inicio, string $fin): int
+    {
+        $desde = Carbon::parse($inicio)->startOfDay();
+        $hasta = Carbon::parse($fin)->startOfDay()->addDay();
+
+        return max(1, (int) ceil(round($desde->floatDiffInMonths($hasta), 3)));
+    }
 
     /**
      * Valida el array de detalles antes de iniciar la transacción.

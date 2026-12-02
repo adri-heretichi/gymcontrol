@@ -295,6 +295,8 @@ class CrearPago extends Component
             'fecha_inicio' => $this->fecha_pago ?: Carbon::now(config('app.timezone'))->toDateString(),
             'fecha_fin' => '',
             'subtotal' => '',
+            'motivo_ajuste' => '',
+            'motivo_ajuste_detalle' => '',
         ];
     }
 
@@ -353,6 +355,8 @@ class CrearPago extends Component
             $rules["detalles.{$i}.fecha_fin"] = "required|date|after_or_equal:detalles.{$i}.fecha_inicio";
             $rules["detalles.{$i}.subtotal"] = 'required|numeric|min:0';
             $rules["detalles.{$i}.inscripcion_id"] = 'required|integer|exists:inscripciones,id';
+            $rules["detalles.{$i}.motivo_ajuste"] = 'nullable|in:descuento,beca,otro';
+            $rules["detalles.{$i}.motivo_ajuste_detalle"] = 'nullable|string|max:255';
         }
 
         return $rules;
@@ -380,6 +384,7 @@ class CrearPago extends Component
             $msgs["detalles.{$i}.fecha_fin.after_or_equal"] = "La fecha de fin del ítem #{$n} no puede ser anterior al inicio.";
             $msgs["detalles.{$i}.subtotal.required"] = "El importe del ítem #{$n} es obligatorio.";
             $msgs["detalles.{$i}.subtotal.min"] = "El importe del ítem #{$n} no puede ser negativo.";
+            $msgs["detalles.{$i}.motivo_ajuste.in"] = "Elegí un motivo válido para el ítem #{$n}: descuento, beca u otro.";
         }
 
         return $msgs;

@@ -190,6 +190,24 @@
                                 @error("detalles.{$i}.subtotal") <p class="text-red-600 text-xs mt-1">{{ $message }}</p> @enderror
                             </div>
                         </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">Motivo si el importe no coincide con el precio</label>
+                                <select wire:model="detalles.{{ $i }}.motivo_ajuste" class="w-full border-gray-300 rounded shadow-sm text-sm">
+                                    <option value="">Sin ajuste</option>
+                                    @foreach(\App\Models\PagoDetalle::MOTIVOS_AJUSTE as $valor => $etiqueta)
+                                        <option value="{{ $valor }}">{{ $etiqueta }}</option>
+                                    @endforeach
+                                </select>
+                                @error("detalles.{$i}.motivo_ajuste") <p class="text-red-600 text-xs mt-1">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-medium text-gray-600 mb-1">Detalle del ajuste (obligatorio si elegís «Otro»)</label>
+                                <input type="text" wire:model="detalles.{{ $i }}.motivo_ajuste_detalle" maxlength="255"
+                                       class="w-full border-gray-300 rounded shadow-sm text-sm">
+                                @error("detalles.{$i}.motivo_ajuste_detalle") <p class="text-red-600 text-xs mt-1">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
                     </div>
                 @endforeach
 

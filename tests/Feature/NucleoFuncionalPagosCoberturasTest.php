@@ -39,10 +39,14 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
     private Disciplina $disciplina2;
     private Grupo $grupo1;
     private Grupo $grupo2;
+    private int $operaciones = 0;
 
     protected function setUp(): void
     {
         parent::setUp();
+        // Las fechas de los escenarios son de noviembre de 2026: se fija el reloj
+        // para que las reglas de cobertura (30 días hacia atrás, 3 meses) no dependan del día en que corren.
+        Carbon::setTestNow(Carbon::parse('2026-11-10 12:00:00', config('app.timezone')));
         $this->pagoService = app(PagoService::class);
 
         // Usuarios del gimnasio
@@ -158,10 +162,16 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
                 'fecha_inicio'   => $inicio,
                 'fecha_fin'      => $fin,
                 'subtotal'       => $monto,
+                // Solo se guarda si el monto difiere del precio de la disciplina.
+                'motivo_ajuste'  => 'otro',
+                'motivo_ajuste_detalle' => 'Monto del escenario de prueba',
             ]],
             medioPago: $medio,
             operador: $this->recepcionista,
-            referencia: 'OPERACION-PRUEBA',
+            // Cada operación electrónica tiene su propio número.
+            referencia: 'OPERACION-PRUEBA-'.(++$this->operaciones),
+            // El cobro se registra cuando empieza la cobertura (o hoy, si es un adelanto).
+            fechaPago: min($inicio, now()->toDateString()),
         );
     }
 
@@ -324,6 +334,7 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
                     'fecha_inicio'   => '2026-11-01',
                     'fecha_fin'      => '2026-11-30',
                     'subtotal'       => 35000,
+                    'motivo_ajuste'  => 'descuento',
                 ],
             ],
             medioPago: 'transferencia',
@@ -540,8 +551,8 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
         $pago = $this->pagoService->registrarPago(
             socio: $socio,
             detalles: [
-                ['inscripcion_id' => $insc1->id, 'concepto' => 'A', 'fecha_inicio' => '2026-11-01', 'fecha_fin' => '2026-11-30', 'subtotal' => 20000],
-                ['inscripcion_id' => $insc2->id, 'concepto' => 'B', 'fecha_inicio' => '2026-11-01', 'fecha_fin' => '2026-11-30', 'subtotal' => 15000],
+                ['inscripcion_id' => $insc1->id, 'concepto' => 'A', 'fecha_inicio' => '2026-11-01', 'fecha_fin' => '2026-11-30', 'subtotal' => 20000, 'motivo_ajuste' => 'beca'],
+                ['inscripcion_id' => $insc2->id, 'concepto' => 'B', 'fecha_inicio' => '2026-11-01', 'fecha_fin' => '2026-11-30', 'subtotal' => 15000, 'motivo_ajuste' => 'descuento'],
             ],
             medioPago: 'transferencia',
             operador: $this->recepcionista,

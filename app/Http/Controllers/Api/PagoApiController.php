@@ -56,6 +56,8 @@ class PagoApiController extends Controller
             'detalles.*.fecha_inicio' => ['required', 'date_format:Y-m-d'],
             'detalles.*.fecha_fin' => ['required', 'date_format:Y-m-d', 'after_or_equal:detalles.*.fecha_inicio'],
             'detalles.*.subtotal' => ['required', 'numeric', 'min:0'],
+            'detalles.*.motivo_ajuste' => ['nullable', 'in:descuento,beca,otro'],
+            'detalles.*.motivo_ajuste_detalle' => ['nullable', 'string', 'max:255'],
         ]);
 
         $inscripcionesIds = collect($validated['detalles'])->pluck('inscripcion_id')->unique();

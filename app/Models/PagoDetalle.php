@@ -27,12 +27,22 @@ class PagoDetalle extends Model
         'fecha_fin_cobertura',
         'subtotal',            // Importe correspondiente a este detalle
         'estado_cobertura',    // 'vigente' | 'vencida' | 'suspendida'
+        'precio_referencia',   // Precio de la disciplina × meses cubiertos al momento del cobro
+        'motivo_ajuste',       // descuento | beca | otro (si el importe difiere del precio)
+        'motivo_ajuste_detalle',
+    ];
+
+    public const MOTIVOS_AJUSTE = [
+        'descuento' => 'Descuento',
+        'beca' => 'Beca',
+        'otro' => 'Otro',
     ];
 
     protected $casts = [
         'fecha_inicio_cobertura' => 'date',
         'fecha_fin_cobertura'    => 'date',
         'subtotal'               => 'decimal:2',
+        'precio_referencia'      => 'decimal:2',
     ];
 
     // ─── Relaciones ────────────────────────────────────────────────────────────

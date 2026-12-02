@@ -207,12 +207,13 @@ class PagoBusinessRulesTest extends TestCase
         Livewire::test(\App\Livewire\Pagos\CrearPago::class, ['socio' => $socio])
             ->set('fecha_pago', Carbon::today()->format('Y-m-d'))
             ->set('metodo_pago', $medioPago)
-            ->set('referencia', 'OPERACION-PRUEBA')
+            ->set('referencia', 'OPERACION-PRUEBA-'.$socio->id)
             ->set('detalles.0.inscripcion_id', $this->inscripciones[$socio->id]->id)
             ->set('detalles.0.concepto', 'Cuota mensual de prueba')
             ->set('detalles.0.fecha_inicio', Carbon::today()->startOfMonth()->format('Y-m-d'))
             ->set('detalles.0.fecha_fin', Carbon::today()->endOfMonth()->format('Y-m-d'))
             ->set('detalles.0.subtotal', $importe)
+            ->set('detalles.0.motivo_ajuste', $importe == 7500 ? '' : 'descuento')
             ->call('guardar')
             ->assertHasNoErrors();
     }
@@ -228,7 +229,7 @@ class PagoBusinessRulesTest extends TestCase
             $this->registrarPagoDesdeFormulario($socio, 7500, $medio);
             $pago = $socio->pagos()->sole();
             $this->assertSame($medio, $pago->metodo_pago);
-            $this->assertSame('OPERACION-PRUEBA', $pago->referencia);
+            $this->assertSame('OPERACION-PRUEBA-'.$socio->id, $pago->referencia);
             $this->assertSame($this->recepcionista->id, $pago->operador_id);
             $this->assertSame($this->inscripciones[$socio->id]->id, $pago->detalles()->sole()->inscripcion_id);
             $evento = \App\Models\Auditoria::where('accion', 'pago_creado')->where('auditable_id', $pago->id)->sole();
