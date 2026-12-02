@@ -17,6 +17,13 @@ class ListarSocios extends Component
 {
     use SyncsGymState;
 
+    /** Etiquetas de habilitación que revelan la situación médica y solo ve la dueña. */
+    private const ETIQUETAS_MEDICAS = [
+        'Revisión pendiente',
+        'Pendiente de decisión médica',
+        'Documentación médica pendiente',
+    ];
+
     protected array $gymSyncResources = ['members', 'groups', 'payments', 'medical', 'access', 'requests', 'clock'];
 
     use WithPagination;
@@ -113,7 +120,7 @@ class ListarSocios extends Component
 
         $socios = $socios->orderBy($this->ordenarPor, $this->ordenarDireccion)->orderBy('socios.id')->paginate(10);
         $novedades = [];
-        $habilitaciones = $socios->getCollection()->mapWithKeys(function (Socio $socio) {
+        $habilitaciones = $socios->getCollection()->mapWithKeys(function (Socio $socio) use ($esDuena) {
             $estado = app(HabilitacionSocioService::class)->evaluar($socio);
             $inscripciones = collect($estado['por_inscripcion']);
             $habilitadas = $inscripciones->where('habilitado', true)->pluck('disciplina')->unique()->count();
@@ -126,6 +133,11 @@ class ListarSocios extends Component
                 $inscripciones->containsStrict('requisito_medico_cumplido', false) => 'Revisión pendiente',
                 default => $estado['etiqueta'],
             };
+
+            // Recepción no recibe detalles médicos: cualquier etiqueta vinculada al requisito médico se reemplaza.
+            if (! $esDuena && in_array($etiqueta, self::ETIQUETAS_MEDICAS, true)) {
+                $etiqueta = 'Consultar con la dueña';
+            }
 
             return [$socio->id => $etiqueta];
         });

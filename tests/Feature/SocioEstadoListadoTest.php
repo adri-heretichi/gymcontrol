@@ -123,6 +123,28 @@ class SocioEstadoListadoTest extends TestCase
             ->assertDontSee('Revisión médica resuelta');
     }
 
+    public function test_recepcion_ve_consultar_con_la_duena_en_lugar_de_etiquetas_medicas(): void
+    {
+        $recepcion = User::factory()->create(['rol' => 'recepcionista']);
+        $decisionPendiente = $this->crearSocio('Decisión pendiente');
+        $documentacionPendiente = $this->crearSocio('Documento pendiente', 'requerido');
+        $this->crearInscripcionConPago($decisionPendiente);
+        $this->crearInscripcionConPago($documentacionPendiente);
+
+        $this->actingAs($recepcion)->get('/socios')
+            ->assertOk()
+            ->assertSeeInOrder([$decisionPendiente->nombre, 'Consultar con la dueña'])
+            ->assertSeeInOrder([$documentacionPendiente->nombre, 'Consultar con la dueña'])
+            ->assertDontSee('Revisión pendiente')
+            ->assertDontSee('Pendiente de decisión médica')
+            ->assertDontSee('Documentación médica pendiente');
+
+        $this->actingAs($this->duena)->get('/socios')
+            ->assertOk()
+            ->assertSee('Revisión pendiente')
+            ->assertDontSee('Consultar con la dueña');
+    }
+
     private function crearSocio(string $nombre, string $decision = 'pendiente', string $estado = 'activo'): Socio
     {
         static $numero = 0;
