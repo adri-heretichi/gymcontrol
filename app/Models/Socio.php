@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Support\Facades\Crypt;
 
 class Socio extends Model
 {
@@ -53,16 +55,19 @@ class Socio extends Model
         'qr_token',
     ];
 
-    protected static function booted(): void
+    /**
+     * El PIN se guarda cifrado y, al asignarlo, se calcula su huella HMAC para
+     * buscarlo y garantizar que sea único. Se hace en el mutador (no en un
+     * evento del modelo) para que la huella nunca quede desfasada.
+     */
+    protected function pin(): Attribute
     {
-        // El PIN se guarda cifrado; la huella HMAC permite buscarlo y garantiza que sea único.
-        static::saving(function (Socio $socio) {
-            if ($socio->isDirty('pin') || ($socio->pin !== null && $socio->pin_hash === null)) {
-                $socio->pin_hash = $socio->pin === null || $socio->pin === ''
-                    ? null
-                    : self::huellaCredencial((string) $socio->pin);
-            }
-        });
+        return Attribute::make(
+            get: fn (?string $valor) => $valor === null || $valor === '' ? null : Crypt::decryptString($valor),
+            set: fn ($valor) => $valor === null || $valor === ''
+                ? ['pin' => null, 'pin_hash' => null]
+                : ['pin' => Crypt::encryptString((string) $valor), 'pin_hash' => self::huellaCredencial((string) $valor)],
+        );
     }
 
     /**
@@ -78,7 +83,6 @@ class Socio extends Model
     protected $casts = [
         'fecha_alta' => 'date',
         'fecha_vencimiento' => 'date',
-        'pin' => 'encrypted',
         'credenciales_emitidas_at' => 'datetime',
         'credenciales_revocadas_at' => 'datetime',
         'decision_medica_at' => 'datetime',
