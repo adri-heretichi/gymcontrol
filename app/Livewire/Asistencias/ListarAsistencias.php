@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Asistencias;
 
+use App\Support\ReglasCorreccion;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Asistencia;
 use App\Models\AsistenciaClase;
@@ -53,6 +54,14 @@ class ListarAsistencias extends Component
     public $socioNombre = '';
 
     public bool $showClassEditModal = false;
+
+    /** Motivo obligatorio de las correcciones directas (igual que en las solicitudes). */
+    public string $motivoCorreccion = '';
+
+    /** Registros de más de 30 días: confirmación extra antes de corregir. */
+    public bool $correccionRequiereConfirmacion = false;
+
+    public bool $confirmoCorreccionAntigua = false;
 
     public ?int $editingClassId = null;
 
@@ -215,6 +224,7 @@ class ListarAsistencias extends Component
             : '';
         $this->hora_salida = $asistencia->hora_salida;
         $this->socioNombre = $asistencia->socio->nombre.' '.$asistencia->socio->apellido;
+        $this->prepararCorreccion($asistencia->fecha);
         $this->showEditModal = true;
     }
 
@@ -222,6 +232,7 @@ class ListarAsistencias extends Component
     {
         $this->showEditModal = false;
         $this->reset(['editingId', 'fecha', 'hora_ingreso', 'fecha_salida', 'hora_salida', 'socioNombre']);
+        $this->prepararCorreccion(null);
         $this->resetValidation();
     }
 
@@ -246,11 +257,14 @@ class ListarAsistencias extends Component
             $this->hora_ingreso,
             $this->fecha_salida ?: null,
             $this->hora_salida ?: null,
-            auth()->user()
+            auth()->user(),
+            $this->motivoCorreccion,
+            $this->confirmoCorreccionAntigua
         );
 
         $this->showEditModal = false;
         $this->reset(['editingId', 'fecha', 'hora_ingreso', 'fecha_salida', 'hora_salida', 'socioNombre']);
+        $this->prepararCorreccion(null);
         session()->flash('message', 'Permanencia corregida y auditada.');
     }
 
@@ -318,6 +332,7 @@ class ListarAsistencias extends Component
         $this->editingClassId = $registro->id;
         $this->classAttendanceStatus = $registro->estado;
         $this->classAttendanceTime = $registro->hora_marcado;
+        $this->prepararCorreccion($registro->fecha);
         $this->showClassEditModal = true;
     }
 
@@ -333,10 +348,13 @@ class ListarAsistencias extends Component
             $registro,
             $this->classAttendanceStatus,
             $this->classAttendanceTime,
-            auth()->user()
+            auth()->user(),
+            $this->motivoCorreccion,
+            $this->confirmoCorreccionAntigua
         );
         $this->showClassEditModal = false;
         $this->reset(['editingClassId', 'classAttendanceTime']);
+        $this->prepararCorreccion(null);
         session()->flash('message', 'Asistencia a clase corregida y auditada.');
     }
 
@@ -446,5 +464,12 @@ class ListarAsistencias extends Component
             'toleranciaConfigurada' => ConfiguracionGimnasio::query()
                 ->find(1)?->tolerancia_tardanza_minutos,
         ])->layout('layouts.app');
+    }
+
+    private function prepararCorreccion($fecha): void
+    {
+        $this->motivoCorreccion = '';
+        $this->confirmoCorreccionAntigua = false;
+        $this->correccionRequiereConfirmacion = $fecha !== null && ReglasCorreccion::requiereConfirmacion($fecha);
     }
 }

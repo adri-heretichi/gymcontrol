@@ -116,6 +116,11 @@ class AsistenciaApiController extends Controller
             'hora_ingreso' => 'sometimes|required|date_format:H:i:s',
             'fecha_salida' => 'nullable|date|before_or_equal:today',
             'hora_salida' => 'nullable|date_format:H:i:s',
+            'motivo' => 'required|string|min:10|max:1000',
+            'confirmacion_extra' => 'sometimes|boolean',
+        ], [
+            'motivo.required' => 'Indicá el motivo de la corrección.',
+            'motivo.min' => 'El motivo de la corrección debe tener al menos 10 caracteres.',
         ]);
 
         $fecha = $validated['fecha'] ?? $asistencia->fecha->toDateString();
@@ -139,7 +144,9 @@ class AsistenciaApiController extends Controller
             $horaIngreso,
             $fechaSalida,
             $horaSalida,
-            $request->user()
+            $request->user(),
+            $validated['motivo'],
+            (bool) ($validated['confirmacion_extra'] ?? false)
         );
 
         return response()->json(['success' => true, 'data' => $this->presentar($asistencia)]);

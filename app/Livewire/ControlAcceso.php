@@ -38,6 +38,11 @@ class ControlAcceso extends Component
 
     public $horarioAcceso = null;
 
+    /** Salida manual pendiente de confirmación (Recepción confirma antes de cerrar la permanencia). */
+    public ?int $salidaPorConfirmarId = null;
+
+    public ?string $salidaPorConfirmarSocio = null;
+
     public function mount()
     {
         Gate::authorize('controlar-acceso');
@@ -107,10 +112,29 @@ class ControlAcceso extends Component
         $this->limpiarEvaluacion();
     }
 
-    public function registrarSalidaManual($asistenciaId)
+    /**
+     * Primer paso de la salida manual: pide confirmación mostrando a quién se le registra la salida.
+     */
+    public function registrarSalidaManual($asistenciaId): void
     {
         Gate::authorize('controlar-acceso');
-        $asistencia = Asistencia::findOrFail($asistenciaId);
+        $asistencia = Asistencia::with('socio:id,nombre,apellido')->findOrFail($asistenciaId);
+        $this->salidaPorConfirmarId = $asistencia->id;
+        $this->salidaPorConfirmarSocio = $asistencia->socio?->nombre_completo ?? 'el socio';
+    }
+
+    public function cancelarSalidaManual(): void
+    {
+        $this->salidaPorConfirmarId = null;
+        $this->salidaPorConfirmarSocio = null;
+    }
+
+    public function confirmarSalidaManual(): void
+    {
+        Gate::authorize('controlar-acceso');
+        abort_if($this->salidaPorConfirmarId === null, 422);
+        $asistencia = Asistencia::findOrFail($this->salidaPorConfirmarId);
+        $this->cancelarSalidaManual();
         $resultado = app(ControlAccesoService::class)->registrarSalida(
             $asistencia->socio,
             auth()->id(),

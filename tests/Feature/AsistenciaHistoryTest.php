@@ -201,6 +201,7 @@ class AsistenciaHistoryTest extends TestCase
             ->assertSet('hora_ingreso', '08:00:00')
             ->assertSet('hora_salida', null)
             ->set('hora_salida', '09:30:00')
+            ->set('motivoCorreccion', 'El socio olvidó marcar la salida')
             ->call('save')
             ->assertHasNoErrors()
             ->assertSet('showEditModal', false);

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\ReglasCorreccion;
 use App\Models\Asistencia;
 use App\Models\Auditoria;
 use App\Models\Grupo;
@@ -43,7 +44,9 @@ class ControlAccesoService
         string $horaIngreso,
         ?string $fechaSalida,
         ?string $horaSalida,
-        User $duena
+        User $duena,
+        ?string $motivo = null,
+        bool $confirmacionExtra = false
     ): Asistencia {
         Gate::forUser($duena)->authorize('gestionar-asistencias');
 
@@ -53,9 +56,13 @@ class ControlAccesoService
             $horaIngreso,
             $fechaSalida,
             $horaSalida,
-            $duena
+            $duena,
+            $motivo,
+            $confirmacionExtra
         ) {
             $actual = Asistencia::query()->lockForUpdate()->findOrFail($asistencia->id);
+            ReglasCorreccion::exigirConfirmacionSiCorresponde($actual->fecha, $confirmacionExtra);
+            $antiguedad = ReglasCorreccion::antiguedadEnDias($actual->fecha);
             Socio::query()->lockForUpdate()->findOrFail($actual->socio_id);
 
             if (($fechaSalida === null) !== ($horaSalida === null)) {
@@ -82,6 +89,8 @@ class ControlAccesoService
                     'hora_salida' => 'El socio ya tiene otra permanencia abierta.',
                 ]);
             }
+
+            $motivo = ReglasCorreccion::validarMotivo($motivo);
 
             $antes = [
                 'fecha' => $actual->fecha?->toDateString(),
@@ -113,6 +122,9 @@ class ControlAccesoService
                     'fecha_salida' => $actual->fecha_salida?->toDateString(),
                     'hora_salida' => $actual->hora_salida,
                     'tiempo_permanencia' => $actual->tiempo_permanencia,
+                    'motivo' => $motivo,
+                    'antiguedad_dias' => $antiguedad,
+                    'confirmacion_extra' => $antiguedad > ReglasCorreccion::DIAS_SIN_CONFIRMACION,
                 ],
                 userId: $duena->id
             );

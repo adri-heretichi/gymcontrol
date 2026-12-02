@@ -152,6 +152,8 @@ class ControlAccesoTest extends TestCase
 
         Livewire::test(\App\Livewire\ControlAcceso::class)
             ->call('registrarSalidaManual', $asistencia->id)
+            ->assertSet('salidaPorConfirmarId', $asistencia->id)
+            ->call('confirmarSalidaManual')
             ->assertSet('estadoAcceso', 'salida')
             ->assertSet('mensajeAcceso', 'Salida registrada.');
 
@@ -227,6 +229,8 @@ class ControlAccesoTest extends TestCase
 
         Livewire::test(\App\Livewire\ControlAcceso::class)
             ->call('registrarSalidaManual', $asistencia->id)
+            ->assertSet('salidaPorConfirmarId', $asistencia->id)
+            ->call('confirmarSalidaManual')
             ->assertSet('estadoAcceso', 'salida')
             ->assertSet('mensajeAcceso', 'Salida registrada.');
 

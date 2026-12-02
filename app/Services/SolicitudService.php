@@ -215,6 +215,11 @@ class SolicitudService
     /**
      * @param  array<string, mixed>|null  $correccion
      */
+    private function motivoDeSolicitud(Solicitud $solicitud): string
+    {
+        return mb_substr('Solicitud #'.$solicitud->id.' aprobada: '.trim((string) $solicitud->descripcion), 0, 1000);
+    }
+
     private function aplicarCorreccion(Solicitud $solicitud, User $duena, ?array $correccion): void
     {
         $contexto = $solicitud->contextoCorreccion();
@@ -244,7 +249,9 @@ class SolicitudService
                 $correccion['hora_ingreso'],
                 $correccion['fecha_salida'] ?: null,
                 $correccion['hora_salida'] ?: null,
-                $duena
+                $duena,
+                $this->motivoDeSolicitud($solicitud),
+                true // La aprobación explícita de la solicitud es la confirmación.
             );
 
             return;
@@ -264,7 +271,9 @@ class SolicitudService
                 $registro,
                 $correccion['estado'],
                 $correccion['hora_marcado'] ?: null,
-                $duena
+                $duena,
+                $this->motivoDeSolicitud($solicitud),
+                true // La aprobación explícita de la solicitud es la confirmación.
             );
 
             return;

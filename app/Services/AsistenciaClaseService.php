@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\ReglasCorreccion;
 use App\Models\Asistencia;
 use App\Models\AsistenciaClase;
 use App\Models\Auditoria;
@@ -299,9 +300,12 @@ class AsistenciaClaseService
         AsistenciaClase $asistencia,
         string $estado,
         ?string $horaMarcado,
-        User $duena
+        User $duena,
+        ?string $motivo = null,
+        bool $confirmacionExtra = false
     ): AsistenciaClase {
         Gate::forUser($duena)->authorize('gestionar-asistencias');
+        $motivo = ReglasCorreccion::validarMotivo($motivo);
         $estadosValidos = [
             self::ESTADO_PUNTUAL,
             self::ESTADO_TARDE,
@@ -317,8 +321,10 @@ class AsistenciaClaseService
             throw ValidationException::withMessages(['hora_marcado' => 'Indicá la hora real de presentación.']);
         }
 
-        return DB::transaction(function () use ($asistencia, $estado, $horaMarcado, $duena) {
+        return DB::transaction(function () use ($asistencia, $estado, $horaMarcado, $duena, $motivo, $confirmacionExtra) {
             $actual = AsistenciaClase::query()->lockForUpdate()->findOrFail($asistencia->id);
+            ReglasCorreccion::exigirConfirmacionSiCorresponde($actual->fecha, $confirmacionExtra);
+            $antiguedad = ReglasCorreccion::antiguedadEnDias($actual->fecha);
             $anterior = [
                 'estado' => $actual->estado,
                 'hora_marcado' => $actual->hora_marcado,
@@ -338,6 +344,9 @@ class AsistenciaClaseService
                 datosDespues: [
                     'estado' => $actual->estado,
                     'hora_marcado' => $actual->hora_marcado,
+                    'motivo' => $motivo,
+                    'antiguedad_dias' => $antiguedad,
+                    'confirmacion_extra' => $antiguedad > ReglasCorreccion::DIAS_SIN_CONFIRMACION,
                 ],
                 userId: $duena->id
             );
