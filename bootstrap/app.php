@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ControlarSesionOperador;
 use App\Http\Middleware\FlushRealtimeChanges;
 use App\Http\Middleware\SoloRedLocal;
 use App\Http\Middleware\ValidarRol;
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(FlushRealtimeChanges::class);
+        $middleware->web(append: [ControlarSesionOperador::class]);
         $middleware->alias([
             'rol' => ValidarRol::class,
             'red.local' => SoloRedLocal::class,

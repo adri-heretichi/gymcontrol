@@ -7,8 +7,9 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
@@ -25,7 +26,36 @@ class User extends Authenticatable
         'email',
         'password',
         'rol',
+        'activo',
+        'desactivado_at',
     ];
+
+    /**
+     * Cambios de cuenta que invalidan todas las sesiones y tokens abiertos del operador.
+     */
+    public const CAMPOS_QUE_INVALIDAN_SESIONES = ['rol', 'email', 'password', 'activo'];
+
+    protected $attributes = [
+        'activo' => true,
+        'sesion_version' => 0,
+    ];
+
+    protected static function booted(): void
+    {
+        static::updating(function (User $user) {
+            if ($user->isDirty(self::CAMPOS_QUE_INVALIDAN_SESIONES)) {
+                $user->sesion_version = (int) $user->getOriginal('sesion_version') + 1;
+                // Un recordatorio de sesión ("Recordarme") viejo deja de servir.
+                $user->setRememberToken(Str::random(60));
+            }
+        });
+
+        static::updated(function (User $user) {
+            if ($user->wasChanged('sesion_version')) {
+                $user->tokens()->delete();
+            }
+        });
+    }
 
     /**
      * The attributes that should be hidden for serialization.
@@ -47,6 +77,9 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'activo' => 'boolean',
+            'sesion_version' => 'integer',
+            'desactivado_at' => 'datetime',
         ];
     }
 
@@ -104,6 +137,23 @@ class User extends Authenticatable
     public function esRecepcionista(): bool
     {
         return $this->rol === 'recepcionista';
+    }
+
+    public function estaActivo(): bool
+    {
+        return (bool) ($this->activo ?? true);
+    }
+
+    /**
+     * Cuenta los administradores activos, opcionalmente excluyendo uno.
+     */
+    public static function administradoresActivos(?int $exceptoId = null): int
+    {
+        return static::query()
+            ->whereIn('rol', ['admin', 'duena', 'dueña'])
+            ->where('activo', true)
+            ->when($exceptoId, fn ($q) => $q->whereKeyNot($exceptoId))
+            ->count();
     }
 
     /**

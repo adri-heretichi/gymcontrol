@@ -12,4 +12,31 @@ return [
     */
     'terminal_solo_red_local' => env('TERMINAL_SOLO_RED_LOCAL', true),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Cierre de sesión por inactividad (Administración y Recepción)
+    |--------------------------------------------------------------------------
+    |
+    | Minutos sin interacción real del operador (mouse, teclado, clics o
+    | scroll) antes de cerrar la sesión. Las actualizaciones en vivo no
+    | cuentan como actividad. El aviso aparece los segundos indicados antes
+    | del cierre.
+    |
+    */
+    'inactividad_minutos' => (float) env('GYM_INACTIVIDAD_MINUTOS', 3),
+
+    'inactividad_aviso_segundos' => (int) env('GYM_INACTIVIDAD_AVISO_SEGUNDOS', 30),
+
+    /*
+    |--------------------------------------------------------------------------
+    | API
+    |--------------------------------------------------------------------------
+    |
+    | Límite de peticiones por minuto y por usuario en la API, y duración de
+    | los tokens Sanctum emitidos por /api/v1/auth/login.
+    |
+    */
+    'api_peticiones_por_minuto' => (int) env('GYM_API_PETICIONES_POR_MINUTO', 60),
+
+    'api_token_horas' => (int) env('GYM_API_TOKEN_HORAS', 8),
 ];
