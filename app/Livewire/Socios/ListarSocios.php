@@ -57,7 +57,7 @@ class ListarSocios extends Component
         }
 
         // 2. Validación estricta de rol en backend
-        if (auth()->user()->rol !== 'admin') {
+        if (! auth()->user()->esDuena()) {
             session()->flash('error', 'No tienes permisos para modificar el estado del socio.');
 
             return;

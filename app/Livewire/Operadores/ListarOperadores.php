@@ -4,6 +4,9 @@ namespace App\Livewire\Operadores;
 
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\User;
+use App\Services\OperadorService;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -37,9 +40,29 @@ class ListarOperadores extends Component
      */
     public function mount()
     {
-        if (! auth()->check() || auth()->user()->rol !== 'admin') {
-            abort(403, 'No tienes los permisos necesarios para acceder a esta sección.');
+        Gate::authorize('viewAny', User::class);
+    }
+
+    /**
+     * Activa o desactiva la cuenta de un operador (solo administración).
+     * Al desactivarla se cierran sus sesiones y se revocan sus tokens de API.
+     */
+    public function cambiarEstado(int $userId, bool $activo, OperadorService $operadores): void
+    {
+        Gate::authorize('administrar-operadores');
+        $operador = User::query()->findOrFail($userId);
+
+        try {
+            $operadores->cambiarEstado($operador, $activo, auth()->user());
+        } catch (ValidationException $e) {
+            session()->flash('error', collect($e->errors())->flatten()->first());
+
+            return;
         }
+
+        session()->flash('message', $activo
+            ? "La cuenta de {$operador->name} quedó activa."
+            : "La cuenta de {$operador->name} quedó desactivada: se cerraron sus sesiones y se revocaron sus tokens.");
     }
 
     // Reinicia página al actualizar filtros

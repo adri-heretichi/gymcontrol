@@ -104,7 +104,7 @@ class ReporteController extends Controller
     public function pagos(Request $request)
     {
         // Defensa de seguridad de rol (adicional al middleware)
-        if (auth()->user()->rol !== 'admin') {
+        if (! auth()->user()->esDuena()) {
             abort(403, 'Acceso denegado a reportes financieros.');
         }
 

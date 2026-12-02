@@ -124,7 +124,7 @@
                                         Ver Certificado
                                     </a>
 
-                                    @if(auth()->check() && auth()->user()->rol === 'admin')
+                                    @if(auth()->check() && auth()->user()->esDuena())
                                         <!-- Editar (Admin only) -->
                                         <a href="{{ route('aptos-fisicos.edit', $apto->id) }}" class="btn-action-edit" wire:navigate>
                                             Editar

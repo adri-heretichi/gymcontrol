@@ -163,14 +163,14 @@
                                     <a href="{{ route('socios.show', $socio->id) }}" class="btn-action-view" wire:navigate>
                                         Ver ficha
                                     </a>
-                                    @if(auth()->check() && auth()->user()->rol === 'admin')
+                                    @if(auth()->check() && auth()->user()->esDuena())
                                         <!-- Editar (Ruta socios.edit) -->
                                         <a href="{{ route('socios.edit', $socio->id) }}" class="btn-action-edit" wire:navigate>
                                             Editar
                                         </a>
                                     @endif
                                     <!-- Activar/Desactivar con Baja Lógica (Solo Administradores) -->
-                                    @if(auth()->check() && auth()->user()->rol === 'admin')
+                                    @if(auth()->check() && auth()->user()->esDuena())
                                         @if($socio->estado === 'activo')
                                             <button 
                                                 wire:click="alternarEstado({{ $socio->id }})" 

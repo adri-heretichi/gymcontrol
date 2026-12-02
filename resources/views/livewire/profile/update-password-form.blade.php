@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Auditoria;
+use App\Services\SesionOperadorService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
@@ -28,9 +30,16 @@ new class extends Component
             throw $e;
         }
 
-        Auth::user()->update([
+        $user = Auth::user();
+        $user->update([
             'password' => Hash::make($validated['password']),
         ]);
+
+        // Nunca se guarda la contraseña: solo que fue cambiada.
+        Auditoria::registrar('seguridad', 'contrasena_cambiada', $user, datosDespues: ['origen' => 'perfil'], userId: $user->id);
+
+        // Las otras sesiones y tokens del operador quedan cerradas; esta sigue abierta.
+        app(SesionOperadorService::class)->sincronizarSesionActual(request(), $user);
 
         $this->reset('current_password', 'password', 'password_confirmation');
 

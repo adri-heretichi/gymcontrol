@@ -51,7 +51,7 @@
                     <span>Exportar Ficha (PDF)</span>
                 </a>
 
-                @if(auth()->check() && auth()->user()->rol === 'admin')
+                @if(auth()->check() && auth()->user()->esDuena())
                     <a href="{{ route('socios.edit', $socio->id) }}" class="btn-primary">
                         <svg class="w-4 h-4 mr-2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
@@ -602,7 +602,7 @@
                                             <a href="{{ route('aptos-fisicos.download', $apto->id) }}" target="_blank" class="btn-action-view">
                                                 Ver Certificado
                                             </a>
-                                            @if(auth()->check() && auth()->user()->rol === 'admin')
+                                            @if(auth()->check() && auth()->user()->esDuena())
                                                 <a href="{{ route('aptos-fisicos.edit', $apto->id) }}" class="btn-action-edit" wire:navigate>
                                                     Editar
                                                 </a>

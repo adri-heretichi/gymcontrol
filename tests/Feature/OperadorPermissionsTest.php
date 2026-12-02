@@ -62,7 +62,7 @@ class OperadorPermissionsTest extends TestCase
         Livewire::test(\App\Livewire\Operadores\CrearOperador::class)
             ->set('name', 'Pedro Recepcionista')
             ->set('email', 'pedro@gymcontrol.com')
-            ->set('password', 'secret123')
+            ->set('password', 'Secreto2026x')
             ->set('rol', 'recepcionista')
             ->call('guardar')
             ->assertRedirect(route('operadores.index'));
@@ -74,7 +74,7 @@ class OperadorPermissionsTest extends TestCase
         ]);
 
         $pedro = User::where('email', 'pedro@gymcontrol.com')->first();
-        $this->assertTrue(Hash::check('secret123', $pedro->password));
+        $this->assertTrue(Hash::check('Secreto2026x', $pedro->password));
     }
 
     /**
@@ -109,11 +109,11 @@ class OperadorPermissionsTest extends TestCase
 
         // Caso 2: Editar cambiando contraseña
         Livewire::test(\App\Livewire\Operadores\EditarOperador::class, ['user' => $operador])
-            ->set('password', 'newsecret123')
+            ->set('password', 'NuevoSecreto2026')
             ->call('actualizar')
             ->assertRedirect(route('operadores.index'));
 
         $operador->refresh();
-        $this->assertTrue(Hash::check('newsecret123', $operador->password));
+        $this->assertTrue(Hash::check('NuevoSecreto2026', $operador->password));
     }
 }

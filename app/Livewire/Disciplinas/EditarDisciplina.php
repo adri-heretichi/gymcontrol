@@ -30,7 +30,7 @@ class EditarDisciplina extends Component
 
     public function mount(Disciplina $disciplina)
     {
-        if (! auth()->check() || auth()->user()->rol !== 'admin') {
+        if (! auth()->check() || ! auth()->user()->esDuena()) {
             abort(403, 'No tienes los permisos necesarios para acceder a esta sección.');
         }
 
@@ -66,7 +66,7 @@ class EditarDisciplina extends Component
 
     public function actualizar()
     {
-        if (! auth()->check() || auth()->user()->rol !== 'admin') {
+        if (! auth()->check() || ! auth()->user()->esDuena()) {
             abort(403, 'No tienes permisos para modificar disciplinas.');
         }
 

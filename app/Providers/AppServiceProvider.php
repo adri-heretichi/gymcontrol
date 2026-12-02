@@ -29,14 +29,21 @@ use App\Policies\PagoPolicy;
 use App\Policies\SocioPolicy;
 use App\Policies\SolicitudPolicy;
 use App\Policies\UserPolicy;
+use App\Services\AuditoriaAutenticacion;
 use App\Services\RealtimeChanges;
 use Carbon\Carbon;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -71,6 +78,14 @@ class AppServiceProvider extends ServiceProvider
         }
         Event::listen(CommandFinished::class, fn () => app(RealtimeChanges::class)->flush());
         Queue::after(fn () => app(RealtimeChanges::class)->flush());
+
+        // Auditoría de inicio y cierre de sesión web.
+        Event::listen(Login::class, [AuditoriaAutenticacion::class, 'login']);
+        Event::listen(Logout::class, [AuditoriaAutenticacion::class, 'logout']);
+
+        // Contraseñas de operadores: mínimo 10 caracteres, con mayúsculas, minúsculas y números.
+        Password::defaults(fn () => Password::min(10)->mixedCase()->numbers());
+
 
         Carbon::setLocale('es');
         date_default_timezone_set('America/Argentina/Buenos_Aires');

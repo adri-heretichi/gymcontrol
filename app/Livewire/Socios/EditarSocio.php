@@ -45,7 +45,7 @@ class EditarSocio extends Component
      */
     public function mount(Socio $socio)
     {
-        if (! auth()->check() || auth()->user()->rol !== 'admin') {
+        if (! auth()->check() || ! auth()->user()->esDuena()) {
             abort(403, 'No tienes los permisos necesarios para acceder a esta sección.');
         }
         $this->socio = $socio;
@@ -77,7 +77,7 @@ class EditarSocio extends Component
         ];
 
         // La validación del estado se añade únicamente si el usuario autenticado es admin
-        if (auth()->check() && auth()->user()->rol === 'admin') {
+        if (auth()->check() && auth()->user()->esDuena()) {
             $rules['estado'] = 'required|in:activo,inactivo';
         }
 
@@ -110,7 +110,7 @@ class EditarSocio extends Component
 
         // 1. Verificación de seguridad de Roles en backend
         // Si no es administrador, forzamos que mantenga su valor original de BD
-        if (auth()->user()->rol !== 'admin') {
+        if (! auth()->user()->esDuena()) {
             $this->estado = $this->socio->estado;
         }
 
