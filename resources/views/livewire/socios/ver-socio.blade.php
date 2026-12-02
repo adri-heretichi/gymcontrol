@@ -1,4 +1,4 @@
-<div class="py-12 bg-slate-50 dark:bg-slate-900 min-h-screen">
+<div data-gym-sync="members groups payments medical access requests clock permissions" class="py-12 bg-slate-50 dark:bg-slate-900 min-h-screen">
     <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-8">
         
         <!-- Mensajes Flash de Retroalimentación -->
@@ -144,17 +144,13 @@
                                     CREDENCIAL
                                 </span>
                                 @if($socio->tieneCredencialesActivas())
-                                    @can('emitirCredenciales', $socio)
-                                        <span class="block text-center text-xs text-slate-400 mb-1">PIN de seis dígitos</span>
-                                        <code class="text-2xl font-mono font-black tracking-widest block text-center text-amber-400">
-                                            {{ $socio->pin }}
-                                        </code>
-                                    @else
-                                        <span class="block text-center text-sm font-bold text-emerald-400">Credencial emitida</span>
-                                    @endcan
+                                    <span class="block text-center text-xs text-slate-400 mb-1">PIN de seis dígitos</span>
+                                    <code data-credential-pin class="text-2xl font-mono font-black tracking-widest block text-center text-amber-400">
+                                        {{ $socio->pin }}
+                                    </code>
                                 @else
                                     <span class="block text-center text-sm font-bold text-slate-400">
-                                        {{ strtoupper(str_replace('_', ' ', $socio->estado_credencial ?? 'sin_emitir')) }}
+                                        {{ $socio->estado_credencial === 'revocado' ? 'Revocada' : 'Sin emitir' }}
                                     </span>
                                 @endif
                                 @if($socio->credenciales_emitidas_at)
@@ -171,7 +167,7 @@
                 <div class="rounded-2xl border border-slate-800 bg-black p-5 text-center">
                     <p class="mb-3 text-xs font-black uppercase tracking-widest text-amber-400">QR de acceso · Fénix</p>
                     @if($socio->tieneCredencialesActivas())
-                        <img src="{{ route('socios.qr', $socio) }}"
+                        <img src="{{ route('socios.qr', ['socio' => $socio, 'v' => hash_hmac('sha256', $socio->qr_token, config('app.key'))]) }}"
                              alt="QR de acceso"
                              class="mx-auto h-40 w-40 rounded bg-white p-1">
                         <p class="mt-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">Sistema GymControl</p>
@@ -183,12 +179,6 @@
                 @can('emitirCredenciales', $socio)
                     <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 space-y-4">
                         <h3 class="font-black text-slate-900 dark:text-white">Gestión de credenciales</h3>
-
-                        @if($pinEmitido !== '')
-                            <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-                                PIN emitido: <code class="font-black">{{ $pinEmitido }}</code>
-                            </div>
-                        @endif
 
                         @if($socio->estado_credencial === 'sin_emitir')
                             @if(!($evaluacionCredenciales['habilitado'] ?? false))
@@ -530,10 +520,13 @@
                     @else
                         <!-- Vista para Recepción -->
                         <div class="space-y-4">
+                            @if($ultimaRevisionRecepcion)
+                                <p class="text-sm font-semibold text-indigo-700 dark:text-indigo-300">{{ $ultimaRevisionRecepcion }}</p>
+                            @endif
                             <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
                                 <div>
                                     <span class="block text-2xs font-extrabold uppercase text-slate-400">Estado de trámite</span>
-                                    <span class="text-sm font-bold text-slate-800 dark:text-slate-200">Consultar con la dueña para continuar.</span>
+                                    <span class="text-sm font-bold text-slate-800 dark:text-slate-200">{{ $socio->decision_medica === 'no_requerido' ? 'Evaluación médica resuelta' : ($requisitoMedicoCumplido ? 'Requisito médico cumplido' : 'Consultar con la dueña para continuar.') }}</span>
                                 </div>
                             </div>
 
@@ -644,14 +637,16 @@
                                             {{ \Carbon\Carbon::parse($asistencia->hora_ingreso)->format('H:i:s') }}
                                         </td>
                                         <td class="custom-table-td font-mono text-slate-500 dark:text-slate-300 font-semibold">
-                                            @if($asistencia->hora_salida)
+                                            @if($asistencia->cierre_automatico_at)
+                                                {{ $asistencia->salida_mostrada }}
+                                            @elseif($asistencia->hora_salida)
                                                 {{ \Carbon\Carbon::parse($asistencia->hora_salida)->format('H:i:s') }}
                                             @else
                                                 <span class="badge-success">En sala</span>
                                             @endif
                                         </td>
                                         <td class="custom-table-td">
-                                            @if($asistencia->hora_salida)
+                                            @unless($asistencia->estaAbierta())
                                                 <span class="badge-info">
                                                     {{ $asistencia->permanencia_formateada }}
                                                 </span>
@@ -659,7 +654,7 @@
                                                 <span class="badge-success animate-pulse">
                                                     {{ $asistencia->permanencia_formateada }}
                                                 </span>
-                                            @endif
+                                            @endunless
                                         </td>
                                     </tr>
                                 @empty

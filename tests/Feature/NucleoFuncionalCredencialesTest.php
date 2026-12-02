@@ -373,7 +373,7 @@ class NucleoFuncionalCredencialesTest extends TestCase
             ->assertHeader('Content-Type', 'image/svg+xml');
     }
 
-    public function test_pin_conserva_ceros_iniciales_y_solo_la_duena_ve_el_pin(): void
+    public function test_pin_conserva_ceros_iniciales_y_ambos_operadores_ven_el_pin_en_la_ficha(): void
     {
         $this->socio->update([
             'estado_credencial' => CredencialService::ESTADO_ACTIVO,
@@ -394,7 +394,7 @@ class NucleoFuncionalCredencialesTest extends TestCase
 
         $this->actingAs($this->recepcionista);
         Livewire::test(VerSocio::class, ['socio' => $this->socio])
-            ->assertDontSee('000123')
+            ->assertSee('000123')
             ->assertSee('QR de acceso');
         $this->get(route('socios.qr', $this->socio))->assertOk();
     }

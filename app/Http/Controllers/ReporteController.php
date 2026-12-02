@@ -78,9 +78,9 @@ class ReporteController extends Controller
         if ($request->filled('estado')) {
             $estado = $request->input('estado');
             if ($estado === 'en_sala') {
-                $query->whereNull('hora_salida');
+                $query->abierta();
             } elseif ($estado === 'finalizados') {
-                $query->whereNotNull('hora_salida');
+                $query->cerrada();
             }
         }
 

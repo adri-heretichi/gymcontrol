@@ -1,4 +1,4 @@
-<div class="py-10 bg-slate-50 dark:bg-slate-900 min-h-screen">
+<div data-gym-sync="members groups payments medical access requests clock permissions" class="py-10 bg-slate-50 dark:bg-slate-900 min-h-screen">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <header class="border-b border-slate-200 dark:border-slate-700 pb-5">
             <h1 class="text-3xl font-black text-slate-900 dark:text-white">
@@ -9,18 +9,20 @@
             </p>
         </header>
 
+        @include('livewire.realtime.recent-access-events')
+
         @unless($esDuena)
             <section class="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-5 space-y-4">
                 <h2 class="font-bold text-slate-900 dark:text-white">Buscar socio</h2>
-                <form action="{{ route('socios.index') }}" method="GET" class="flex flex-col sm:flex-row gap-3">
+                <form action="{{ route('socios.index') }}" method="GET" class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                     <input type="search" name="buscar" placeholder="Nombre, apellido o DNI"
-                        class="form-input flex-1" aria-label="Buscar socio">
+                        class="form-input min-w-0" aria-label="Buscar socio">
                     <button type="submit" class="btn-primary">Buscar</button>
                 </form>
                 <div class="flex flex-wrap gap-3">
                     <a href="{{ route('control-acceso') }}" class="btn-primary">Registrar ingreso o salida</a>
                     <a href="{{ route('inscripciones.index') }}" class="btn-secondary">Inscripciones</a>
-                    <a href="#solicitudes" class="btn-secondary">Mis solicitudes</a>
+                    <a href="#solicitudes" class="btn-secondary">Ver mis solicitudes</a>
                     <a href="{{ route('pagos.index') }}" class="btn-secondary">Pagos y seguimiento</a>
                 </div>
             </section>
@@ -42,6 +44,7 @@
                 ['Solicitudes pendientes', $solicitudesPendientes],
                 ['Decisiones médicas pendientes', $decisionesMedicasPendientes],
                 ['Certificados faltantes o vencidos', $certificadosFaltantesOVencidos],
+                ['Certificados pendientes de revisión', $certificadosPendientesRevision],
                 ['Accesos denegados (7 días)', $accesosDenegadosRecientes],
             ] : [
                 ['Socios activos', $sociosActivos],
@@ -235,7 +238,7 @@
                                     <td class="custom-table-td font-semibold">{{ $movimiento->socio?->apellido }}, {{ $movimiento->socio?->nombre }}</td>
                                     <td class="custom-table-td">{{ $movimiento->fecha?->format('d/m/Y') }}</td>
                                     <td class="custom-table-td">{{ $movimiento->hora_ingreso }}</td>
-                                    <td class="custom-table-td">{{ $movimiento->hora_salida ?? 'Permanencia abierta' }}</td>
+                                    <td class="custom-table-td">{{ $movimiento->estaAbierta() ? 'Permanencia abierta' : $movimiento->salida_mostrada }}</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="4" class="custom-table-td text-center text-slate-500">Sin operaciones recientes.</td></tr>
@@ -246,7 +249,7 @@
             </section>
         @endunless
 
-        <section id="solicitudes" aria-label="Solicitudes del Panel Administrativo" class="scroll-mt-6">
+        <section id="solicitudes" aria-label="{{ $esDuena ? 'Solicitudes del Panel Administrativo' : 'Mis solicitudes' }}" class="scroll-mt-6">
             <livewire:solicitudes.gestionar-solicitudes :integrado="true" />
         </section>
     </div>

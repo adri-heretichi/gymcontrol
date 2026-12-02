@@ -160,10 +160,6 @@
                         <td class="value">{{ $socio->dni }}</td>
                     </tr>
                     <tr>
-                        <td class="label">Token / PIN:</td>
-                        <td class="value" style="font-family: monospace;">{{ $socio->token }}</td>
-                    </tr>
-                    <tr>
                         <td class="label">Sexo:</td>
                         <td class="value" style="text-transform: capitalize;">{{ $socio->sexo }}</td>
                     </tr>
@@ -262,7 +258,7 @@
                 <tr>
                     <td>{{ $asistencia->fecha->format('d/m/Y') }}</td>
                     <td style="font-family: monospace;">{{ $asistencia->hora_ingreso }}</td>
-                    <td style="font-family: monospace;">{{ $asistencia->hora_salida ?? 'En sala' }}</td>
+                    <td style="font-family: monospace;">{{ $asistencia->salida_mostrada }}</td>
                     <td>{{ $asistencia->permanencia_formateada }}</td>
                 </tr>
             @empty

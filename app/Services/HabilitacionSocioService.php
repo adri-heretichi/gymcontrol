@@ -81,6 +81,9 @@ class HabilitacionSocioService
                 'grupo' => $grupo,
                 'estado_inscripcion' => $inscripcion->estado,
                 'habilitado' => $habilitado,
+                'estado_cobertura' => $cobertura['estado'] ?? null,
+                'cobertura_vigente' => $cobertura['vigente'] ?? null,
+                'requisito_medico_cumplido' => $evaluacionMedica['cumple'],
                 'detalle' => $requisitosPendientes === []
                     ? 'Inscripción, cobertura y requisito médico cumplidos.'
                     : implode(' ', $requisitosPendientes),

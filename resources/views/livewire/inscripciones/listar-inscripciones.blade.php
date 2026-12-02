@@ -1,7 +1,12 @@
-<div class="py-12 bg-slate-50 dark:bg-slate-900 min-h-screen">
+<div data-gym-sync="members groups payments requests permissions" class="py-12 bg-slate-50 dark:bg-slate-900 min-h-screen">
     <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
 
         <!-- Mensajes Flash de Retroalimentación -->
+        @if ($tab === 'espera' && $posicionEsperaConfirmada !== null)
+            <p role="status" class="mb-6 rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-4 text-sm font-bold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300">
+                Socio registrado en lista de espera. Posición #{{ $posicionEsperaConfirmada }}. La incorporación requiere autorización de la dueña.
+            </p>
+        @endif
         @if (session()->has('message'))
             <div class="mb-6 p-4 bg-emerald-50 dark:bg-emerald-950/30 border-l-4 border-emerald-500 text-emerald-700 dark:text-emerald-300 rounded-r-xl font-bold text-sm shadow-md animate-pulse">
                 {{ session('message') }}
@@ -18,7 +23,7 @@
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-6 border-b border-slate-200 dark:border-slate-800 gap-4 mb-6">
                 <div>
                     <h2 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Gestión de Inscripciones y Cupos</h2>
-                    <p class="text-sm text-slate-500 dark:text-slate-300 mt-1 font-semibold">Las nuevas inscripciones se confirman si hay vacantes. Las solicitudes pendientes y listas de espera corresponden a registros heredados; máximo 15 socios por grupo.</p>
+                    <p class="text-sm text-slate-500 dark:text-slate-300 mt-1 font-semibold">Las nuevas inscripciones se confirman si hay vacantes. Si el grupo está lleno, elegí Inscribir socio, seleccioná el grupo y usá Registrar en lista de espera. Las inscripciones pendientes anteriores se revisan en la pestaña Pendientes heredadas.</p>
                 </div>
                 <div class="flex-shrink-0">
                     <a href="{{ route('inscripciones.create') }}" class="btn-primary" wire:navigate>
