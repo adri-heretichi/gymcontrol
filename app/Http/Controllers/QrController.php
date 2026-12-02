@@ -13,7 +13,7 @@ class QrController extends Controller
      */
     public function show(Socio $socio)
     {
-        Gate::authorize('view', $socio);
+        Gate::authorize('verCredencial', $socio);
 
         abort_unless($socio->tieneCredencialesActivas(), 404, 'El socio no tiene una credencial activa.');
 

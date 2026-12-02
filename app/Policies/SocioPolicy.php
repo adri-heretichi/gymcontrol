@@ -60,6 +60,16 @@ class SocioPolicy
     }
 
     /**
+     * Ver el PIN y el QR de la credencial en la ficha: la dueña y Recepción.
+     * El PIN se descifra solo para mostrarlo a estos roles; la gestión
+     * (emitir, reponer, revocar) sigue siendo exclusiva de la dueña.
+     */
+    public function verCredencial(User $user, Socio $socio): bool
+    {
+        return $user->esDuena() || $user->esRecepcionista();
+    }
+
+    /**
      * Determina si el usuario puede emitir o revocar credenciales (QR y PIN).
      * Exclusivo de la dueña.
      */

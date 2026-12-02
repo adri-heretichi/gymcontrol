@@ -144,9 +144,9 @@
                                     CREDENCIAL
                                 </span>
                                 @if($socio->tieneCredencialesActivas())
-                                    @can('emitirCredenciales', $socio)
+                                    @can('verCredencial', $socio)
                                         <span class="block text-center text-xs text-slate-400 mb-1">PIN de seis dígitos</span>
-                                        <code class="text-2xl font-mono font-black tracking-widest block text-center text-amber-400">
+                                        <code data-credential-pin class="text-2xl font-mono font-black tracking-widest block text-center text-amber-400">
                                             {{ $socio->pin }}
                                         </code>
                                     @else
@@ -170,8 +170,8 @@
                 <!-- QR persistente de la credencial -->
                 <div class="rounded-2xl border border-slate-800 bg-black p-5 text-center">
                     <p class="mb-3 text-xs font-black uppercase tracking-widest text-amber-400">QR de acceso · Fénix</p>
-                    @if($socio->tieneCredencialesActivas())
-                        <img src="{{ route('socios.qr', $socio) }}"
+                    @if($socio->tieneCredencialesActivas() && auth()->user()?->can('verCredencial', $socio))
+                        <img data-credential-qr src="{{ route('socios.qr', $socio) }}"
                              alt="QR de acceso"
                              class="mx-auto h-40 w-40 rounded bg-white p-1">
                         <p class="mt-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">Sistema GymControl</p>
