@@ -239,7 +239,7 @@
             </div>
 
             @if($tipoCorreccion !== '')
-                <form wire:submit.prevent="solicitarCorreccion('{{ $tipoCorreccion }}', {{ $registroCorreccionId }}, descripcionCorreccion)"
+                <form wire:submit.prevent="enviarSolicitudCorreccion"
                       class="rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-900 dark:bg-amber-950/30">
                     <label for="descripcion-correccion" class="form-label">Motivo de la solicitud para la dueña</label>
                     <textarea id="descripcion-correccion" wire:model="descripcionCorreccion" minlength="10" maxlength="1000" required class="form-input"></textarea>
@@ -293,7 +293,9 @@
                             </td>
                             <!-- Hora Salida -->
                             <td class="custom-table-td">
-                                @if($asistencia->hora_salida)
+                                @if($asistencia->cierre_automatico_at)
+                                    {{ $asistencia->salida_mostrada }}
+                                @elseif($asistencia->hora_salida)
                                     {{ $asistencia->fecha_salida?->format('d/m/Y') ?? $asistencia->fecha->format('d/m/Y') }}
                                     {{ \Carbon\Carbon::parse($asistencia->hora_salida)->format('H:i:s') }}
                                 @else
@@ -304,7 +306,7 @@
                             </td>
                             <!-- Permanencia -->
                             <td class="custom-table-td">
-                                @if($asistencia->hora_salida)
+                                @unless($asistencia->estaAbierta())
                                     <span class="text-xs font-bold text-slate-500 dark:text-slate-400">
                                         {{ $asistencia->permanencia_formateada }}
                                     </span>
@@ -312,7 +314,7 @@
                                     <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">
                                         {{ $asistencia->permanencia_formateada }}
                                     </span>
-                                @endif
+                                @endunless
                             </td>
                             <!-- Correcciones auditadas o solicitud de revisión -->
                             @if(auth()->user()->esDuena() || auth()->user()->esRecepcionista())

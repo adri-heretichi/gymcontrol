@@ -54,18 +54,13 @@ class SocioEstadoListadoTest extends TestCase
         $this->actingAs($this->duena)
             ->get('/socios')
             ->assertOk()
-            ->assertSee('Estado administrativo')
-            ->assertSee('Habilitación por inscripción')
             ->assertSee('Activo')
-            ->assertSee('Administrativamente inactivo')
+            ->assertSee('Inactivo')
             ->assertSee('Registro preliminar')
             ->assertSee('Inscripción pendiente')
-            ->assertSee('Pendiente de pago/cobertura')
-            ->assertSee('Pendiente de decisión médica')
-            ->assertSee('Documentación médica pendiente')
-            ->assertSee('Habilitado para 1 disciplina')
-            ->assertSee('todavía no puede ingresar')
-            ->assertSee('credencial activa, grupo habilitado y horario correcto');
+            ->assertSee('Cobertura pendiente')
+            ->assertSee('Revisión pendiente')
+            ->assertSee('Habilitado');
 
         $this->assertSame('activo', $preliminar->fresh()->estado);
         $this->assertSame('inactivo', $inactivo->fresh()->estado);
@@ -122,10 +117,32 @@ class SocioEstadoListadoTest extends TestCase
         $this->actingAs($recepcion)->get('/socios')
             ->assertOk()
             ->assertSeeInOrder([$resuelto->nombre, 'Revisión médica resuelta · No requiere certificado',
-                $aprobado->nombre, 'Inscripción aprobada', 'Pago o cobertura pendiente', $normal->nombre]);
+                $aprobado->nombre, 'Inscripción aprobada', 'Cobertura pendiente', $normal->nombre]);
         $this->actingAs($otraRecepcion)->get('/socios')
             ->assertSeeInOrder([$aprobado->nombre, $normal->nombre, $resuelto->nombre])
             ->assertDontSee('Revisión médica resuelta');
+    }
+
+    public function test_recepcion_ve_consultar_con_la_duena_en_lugar_de_etiquetas_medicas(): void
+    {
+        $recepcion = User::factory()->create(['rol' => 'recepcionista']);
+        $decisionPendiente = $this->crearSocio('Decisión pendiente');
+        $documentacionPendiente = $this->crearSocio('Documento pendiente', 'requerido');
+        $this->crearInscripcionConPago($decisionPendiente);
+        $this->crearInscripcionConPago($documentacionPendiente);
+
+        $this->actingAs($recepcion)->get('/socios')
+            ->assertOk()
+            ->assertSeeInOrder([$decisionPendiente->nombre, 'Consultar con la dueña'])
+            ->assertSeeInOrder([$documentacionPendiente->nombre, 'Consultar con la dueña'])
+            ->assertDontSee('Revisión pendiente')
+            ->assertDontSee('Pendiente de decisión médica')
+            ->assertDontSee('Documentación médica pendiente');
+
+        $this->actingAs($this->duena)->get('/socios')
+            ->assertOk()
+            ->assertSee('Revisión pendiente')
+            ->assertDontSee('Consultar con la dueña');
     }
 
     private function crearSocio(string $nombre, string $decision = 'pendiente', string $estado = 'activo'): Socio

@@ -17,6 +17,9 @@ use Illuminate\Validation\ValidationException;
 
 class ControlAccesoService
 {
+    public const ANTICIPACION_INGRESO_MINUTOS = 5;
+
+    public const LIMITE_TARDANZA_INGRESO_MINUTOS = 30;
     private const CODIGOS_DENEGACION_MEDICA = [
         'decision_medica_pendiente',
         'certificado_vencido',
@@ -55,8 +58,8 @@ class ControlAccesoService
             $horaSalida,
             $duena
         ) {
+            Socio::query()->lockForUpdate()->findOrFail($asistencia->socio_id);
             $actual = Asistencia::query()->lockForUpdate()->findOrFail($asistencia->id);
-            Socio::query()->lockForUpdate()->findOrFail($actual->socio_id);
 
             if (($fechaSalida === null) !== ($horaSalida === null)) {
                 throw ValidationException::withMessages([
@@ -73,9 +76,9 @@ class ControlAccesoService
                     'hora_salida' => 'La salida debe ser posterior al ingreso.',
                 ]);
             }
-            if (! $fin && Asistencia::query()
+            if (! $fin && ! $actual->cierre_automatico_at && Asistencia::query()
                 ->where('socio_id', $actual->socio_id)
-                ->whereNull('hora_salida')
+                ->abierta()
                 ->where('id', '<>', $actual->id)
                 ->exists()) {
                 throw ValidationException::withMessages([
@@ -89,6 +92,7 @@ class ControlAccesoService
                 'fecha_salida' => $actual->fecha_salida?->toDateString(),
                 'hora_salida' => $actual->hora_salida,
                 'tiempo_permanencia' => $actual->tiempo_permanencia,
+                'cierre_automatico_at' => $actual->cierre_automatico_at?->toIso8601String(),
             ];
             $actual->update([
                 'fecha' => $inicio->toDateString(),
@@ -99,7 +103,8 @@ class ControlAccesoService
                     ? (int) floor(($fin->getTimestamp() - $inicio->getTimestamp()) / 60)
                     : null,
                 'operador_salida_id' => $fin ? $duena->id : null,
-                'metodo_salida' => $fin ? 'correccion_admin' : null,
+                'metodo_salida' => $fin ? 'correccion_admin' : ($actual->cierre_automatico_at ? $actual->metodo_salida : null),
+                'cierre_automatico_at' => $fin ? null : $actual->cierre_automatico_at,
             ]);
 
             Auditoria::registrar(
@@ -113,6 +118,7 @@ class ControlAccesoService
                     'fecha_salida' => $actual->fecha_salida?->toDateString(),
                     'hora_salida' => $actual->hora_salida,
                     'tiempo_permanencia' => $actual->tiempo_permanencia,
+                    'cierre_automatico_at' => $actual->cierre_automatico_at?->toIso8601String(),
                 ],
                 userId: $duena->id
             );
@@ -163,6 +169,17 @@ class ControlAccesoService
         return $resultado;
     }
 
+    public function consultarPinRecepcion(string $pin, ?int $grupoId, int $operadorId): array
+    {
+        $resultado = $this->evaluarAcceso($pin, self::METODO_PIN, $grupoId);
+
+        if (! $resultado['autorizado'] && $resultado['codigo'] !== 'actividad_ambigua') {
+            $this->auditarAcceso($resultado, self::METODO_PIN, $grupoId, $operadorId, $resultado['socio'], 'pin_recepcion');
+        }
+
+        return $resultado;
+    }
+
     public function puedeCerrarPermanenciaPorCredencial(string $identificador, string $metodo): bool
     {
         if ($identificador === '' || ! in_array($metodo, [self::METODO_PIN, self::METODO_QR], true)) {
@@ -177,7 +194,7 @@ class ControlAccesoService
         }
 
         return $socio !== null
-            && $socio->asistencias()->whereNull('hora_salida')->exists();
+            && $socio->asistencias()->abierta()->exists();
     }
 
     public static function mensajeOperativo(string $codigo): string
@@ -187,6 +204,9 @@ class ControlAccesoService
             'sin_cobertura' => 'Falta cobertura vigente para esta actividad. Consultar en recepción.',
             'inscripcion_inexistente', 'inscripcion_pendiente' => 'No hay una inscripción confirmada para esta actividad. Consultar en recepción.',
             'fuera_de_horario' => 'Ingreso fuera del día u horario autorizado para esta actividad.',
+            'llegada_anticipada' => 'El ingreso todavía no está habilitado para este turno.',
+            'tardanza' => 'Acceso denegado por tardanza. Consultá en Recepción por tu próximo turno',
+            'clase_finalizada' => 'La clase ya finalizó. Consultá en Recepción por tu próximo turno.',
             'grupo_inactivo' => 'La actividad no está habilitada. Consultar en recepción.',
             'decision_medica_pendiente', 'certificado_vencido', 'certificado_pendiente_aprobacion',
             'certificado_rechazado', 'certificado_faltante', 'requisitos_pendientes' => 'No habilitado. Consultar con la dueña.',
@@ -225,6 +245,7 @@ class ControlAccesoService
 
         return DB::transaction(function () use (
 
+            $identificador,
             $metodo,
             $grupoId,
             $operadorId,
@@ -234,7 +255,8 @@ class ControlAccesoService
             $socioInicial
         ) {
             $socio = Socio::query()->lockForUpdate()->find($socioInicial->id);
-            if (! $socio) {
+            $credencialActual = $metodo === self::METODO_PIN ? $socio?->pin : $socio?->qr_token;
+            if (! $socio || ! hash_equals((string) $credencialActual, $identificador)) {
                 $resultado = $this->denegar('credencial_invalida', 'La credencial no es válida para el acceso actual.');
                 $this->auditarAcceso($resultado, $metodo, $grupoId, $operadorId, null, $origen);
 
@@ -250,7 +272,7 @@ class ControlAccesoService
 
             $asistenciaAbierta = Asistencia::query()
                 ->where('socio_id', $socio->id)
-                ->whereNull('hora_salida')
+                ->abierta()
                 ->lockForUpdate()
                 ->first();
 
@@ -308,7 +330,7 @@ class ControlAccesoService
 
             $asistencia = Asistencia::query()
                 ->where('socio_id', $socioBloqueado->id)
-                ->whereNull('hora_salida')
+                ->abierta()
                 ->lockForUpdate()
                 ->first();
 
@@ -465,15 +487,13 @@ class ControlAccesoService
         );
 
         if ($horariosActuales->isEmpty()) {
-            $grupoInactivo = $aprobadas->first(
-                fn (Inscripcion $inscripcion) => ! $this->grupoHabilitado($inscripcion->grupo)
-            );
-            if ($grupoInactivo) {
+            $gruposActivos = $aprobadas->filter(fn (Inscripcion $inscripcion) => $this->grupoHabilitado($inscripcion->grupo));
+            if ($gruposActivos->isEmpty()) {
                 return $this->denegar(
                     'grupo_inactivo',
                     'La actividad seleccionada no está habilitada.',
                     $socio,
-                    $this->actividad($grupoInactivo->grupo)
+                    $this->actividad($aprobadas->first()->grupo)
                 );
             }
 
@@ -484,17 +504,15 @@ class ControlAccesoService
                 return $this->denegar('inscripcion_pendiente', 'La inscripción todavía está pendiente de aprobación.', $socio);
             }
 
-            $actividadActual = $aprobadas->filter(
-                fn (Inscripcion $inscripcion) => $this->grupoHabilitado($inscripcion->grupo)
-            )->first();
-
-            return $this->denegar(
-                'fuera_de_horario',
-                'En este momento no hay una actividad inscripta en curso.',
-                $socio,
-                $actividadActual ? $this->actividad($actividadActual->grupo) : null,
-                $actividadActual ? $this->proximoHorario($actividadActual->grupo, $momento) : null
-            );
+            return $gruposActivos
+                ->map(fn (Inscripcion $inscripcion) => $this->evaluarInscripcion($socio, $inscripcion, $metodo, $momento))
+                ->sortBy(fn (array $resultado) => match ($resultado['codigo']) {
+                    'tardanza' => 0,
+                    'llegada_anticipada' => 1,
+                    'clase_finalizada' => 2,
+                    default => 3,
+                })
+                ->first();
         }
 
         $gruposHabilitados = $horariosActuales->filter(
@@ -513,7 +531,7 @@ class ControlAccesoService
         if ($gruposHabilitados->count() > 1) {
             return $this->denegar(
                 'actividad_ambigua',
-                'Hay más de una actividad en curso. Seleccioná explícitamente el grupo.',
+                'Hay más de una actividad con ingreso disponible. Seleccioná el grupo.',
                 $socio,
                 ['opciones' => $gruposHabilitados->map(fn (Inscripcion $i) => $this->actividad($i->grupo))->values()->all()]
             );
@@ -538,13 +556,25 @@ class ControlAccesoService
 
         $horario = $this->horarioActual($grupo, $momento);
         if (! $horario) {
-            return $this->denegar(
-                'fuera_de_horario',
-                'La actividad no corresponde al día u horario actual.',
-                $socio,
-                $actividad,
-                $this->proximoHorario($grupo, $momento)
+            $turnos = $this->turnosDelDia($grupo, $momento);
+            $hora = $momento->format('H:i:s');
+            $enCurso = $turnos->first(fn (GrupoHorario $turno) => $turno->hora_inicio <= $hora && $turno->hora_fin > $hora);
+            $siguiente = $turnos->first(fn (GrupoHorario $turno) => $turno->hora_inicio > $hora);
+            $finalizadoAhora = $turnos->contains(
+                fn (GrupoHorario $turno) => $momento->eq($momento->copy()->setTimeFromTimeString($turno->hora_fin))
             );
+            $codigo = match (true) {
+                $enCurso !== null => 'tardanza',
+                $finalizadoAhora => 'clase_finalizada',
+                $siguiente !== null => 'llegada_anticipada',
+                $turnos->isNotEmpty() => 'clase_finalizada',
+                default => 'fuera_de_horario',
+            };
+            $mensaje = $codigo === 'llegada_anticipada'
+                ? 'Llegaste antes de la ventana de ingreso. Podés ingresar desde las '.$this->inicioVentana($siguiente, $momento)->format('H:i').'.'
+                : self::mensajeOperativo($codigo);
+
+            return $this->denegar($codigo, $mensaje, $socio, $actividad, $this->proximoHorario($grupo, $momento));
         }
 
         $cobertura = $this->pagoService->consultarCoberturaInscripcion($inscripcion, $momento->toDateString());
@@ -587,7 +617,7 @@ class ControlAccesoService
 
         $asistenciaAbierta = Asistencia::query()
             ->where('socio_id', $socio->id)
-            ->whereNull('hora_salida')
+            ->abierta()
             ->exists();
         if ($asistenciaAbierta) {
             return $this->denegar('ingreso_duplicado', 'Ya existe un ingreso abierto para este socio.', $socio, $actividad, $horario);
@@ -641,13 +671,14 @@ class ControlAccesoService
             return null;
         }
 
-        $dia = $this->diaSemana($momento);
         $hora = $momento->format('H:i:s');
+        $horario = $this->turnosDelDia($grupo, $momento)->first(function (GrupoHorario $horario) use ($momento, $hora) {
+            $finVentana = $momento->copy()->setTimeFromTimeString($horario->hora_inicio)
+                ->addMinutes(self::LIMITE_TARDANZA_INGRESO_MINUTOS);
 
-        $horario = $grupo->horarios->first(function (GrupoHorario $horario) use ($dia, $hora) {
-            return $this->normalizarDia($horario->dia_semana) === $dia
-                && $horario->hora_inicio <= $hora
-                && $horario->hora_fin > $hora;
+            return $horario->hora_fin > $hora
+                && $momento->gte($this->inicioVentana($horario, $momento))
+                && $momento->lte($finVentana);
         });
 
         if (! $horario) {
@@ -655,10 +686,25 @@ class ControlAccesoService
         }
 
         return [
-            'dia' => $dia,
+            'dia' => $this->diaSemana($momento),
             'hora_inicio' => substr($horario->hora_inicio, 0, 5),
             'hora_fin' => substr($horario->hora_fin, 0, 5),
         ];
+    }
+
+    private function turnosDelDia(Grupo $grupo, Carbon $momento): \Illuminate\Support\Collection
+    {
+        $dia = $this->diaSemana($momento);
+
+        return $grupo->horarios
+            ->filter(fn (GrupoHorario $horario) => $this->normalizarDia($horario->dia_semana) === $dia)
+            ->sortBy('hora_inicio');
+    }
+
+    private function inicioVentana(GrupoHorario $horario, Carbon $momento): Carbon
+    {
+        return $momento->copy()->setTimeFromTimeString($horario->hora_inicio)
+            ->subMinutes(self::ANTICIPACION_INGRESO_MINUTOS);
     }
 
     private function proximoHorario(?Grupo $grupo, Carbon $momento): ?array

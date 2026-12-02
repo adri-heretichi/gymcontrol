@@ -51,9 +51,6 @@ class VerSocio extends Component
     protected function refreshGymReadState(): void
     {
         $this->cargarEstadoSocio(false);
-        if ($this->pinEmitido !== (string) $this->socio->pin) {
-            $this->pinEmitido = '';
-        }
     }
 
     private function cargarEstadoSocio(bool $actualizarFormulario): void
@@ -76,7 +73,7 @@ class VerSocio extends Component
         // 3. Consulta de presencia: Ejecutada directamente en la base de datos (SQL EXISTS)
         $this->estaPresente = $this->socio->asistencias()
             ->whereDate('fecha', Carbon::today())
-            ->whereNull('hora_salida')
+            ->abierta()
             ->exists();
 
         // 4. Promedio de permanencias cerradas, excluyendo valores pendientes de revisión.
@@ -120,8 +117,6 @@ class VerSocio extends Component
     public array $evaluacionMedica = [];
 
     public string $motivoCredenciales = '';
-
-    public string $pinEmitido = '';
 
     public array $evaluacionCredenciales = [];
 
@@ -168,14 +163,13 @@ class VerSocio extends Component
         $this->authorize('emitirCredenciales', $this->socio);
 
         try {
-            $credenciales = app(CredencialService::class)->emitirPrimeraVez($this->socio, auth()->user());
+            app(CredencialService::class)->emitirPrimeraVez($this->socio, auth()->user());
         } catch (InvalidArgumentException $exception) {
             $this->addError('credenciales', $exception->getMessage());
 
             return;
         }
 
-        $this->pinEmitido = $credenciales['pin'];
         $this->socio->refresh();
         $this->evaluacionCredenciales = app(CredencialService::class)->evaluarRequisitosEmision($this->socio);
     }
@@ -188,7 +182,7 @@ class VerSocio extends Component
         ]);
 
         try {
-            $credenciales = app(CredencialService::class)->reponerCredenciales(
+            app(CredencialService::class)->reponerCredenciales(
                 $this->socio,
                 auth()->user(),
                 $this->motivoCredenciales
@@ -200,7 +194,6 @@ class VerSocio extends Component
         }
 
         $this->motivoCredenciales = '';
-        $this->pinEmitido = $credenciales['pin'];
         $this->socio->refresh();
         $this->evaluacionCredenciales = app(CredencialService::class)->evaluarRequisitosEmision($this->socio);
     }
@@ -225,7 +218,6 @@ class VerSocio extends Component
         }
 
         $this->motivoCredenciales = '';
-        $this->pinEmitido = '';
         $this->socio->refresh();
         $this->evaluacionCredenciales = app(CredencialService::class)->evaluarRequisitosEmision($this->socio);
     }
@@ -264,19 +256,27 @@ class VerSocio extends Component
             $habilitacionSocio['etiqueta'] = $habilitacionSocio['habilitado'] ? 'Habilitado' : 'No habilitado';
             $habilitacionSocio['detalle'] = $habilitacionSocio['habilitado']
                 ? 'Requisitos operativos completos.'
-                : 'Consultar con la dueña para continuar.';
+                : '';
             $habilitacionSocio['por_inscripcion'] = array_map(
                 fn (array $inscripcion) => [
                     'disciplina' => $inscripcion['disciplina'],
                     'grupo' => $inscripcion['grupo'],
                     'habilitado' => $inscripcion['habilitado'],
-                    'detalle' => $inscripcion['habilitado'] ? 'Habilitado' : 'Consultar con la dueña',
+                    'detalle' => match (true) {
+                        $inscripcion['habilitado'] => 'Habilitado',
+                        $inscripcion['estado_cobertura'] === 'vencida' => 'Cuota vencida',
+                        $inscripcion['cobertura_vigente'] === false => 'Cobertura pendiente',
+                        $inscripcion['estado_inscripcion'] !== \App\Models\Inscripcion::ESTADO_APROBADA => 'Inscripción sin aprobar',
+                        default => 'Consultar con la dueña',
+                    },
                 ],
                 $habilitacionSocio['por_inscripcion']
             );
         }
 
         return view('livewire.socios.ver-socio', [
+            'requisitoMedicoCumplido' => app(CertificadoMedicoService::class)
+                ->evaluarRequisitoMedico($this->socio)['cumple'],
             'asistenciasPaginadas' => $asistenciasPaginadas,
             'inscripcionesSocio' => $inscripcionesSocio,
             'habilitacionSocio' => $habilitacionSocio,

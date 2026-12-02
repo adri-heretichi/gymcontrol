@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 /** Agrupa invalidaciones por petición y audiencia, únicamente tras commit. */
 class RealtimeChanges
 {
-    public const RESOURCES = ['members', 'groups', 'payments', 'medical', 'access', 'requests', 'operators', 'audit', 'permissions', 'availability'];
+    public const RESOURCES = ['members', 'groups', 'payments', 'medical', 'access', 'requests', 'operations', 'operators', 'audit', 'permissions', 'availability'];
 
     private array $pending = [];
 

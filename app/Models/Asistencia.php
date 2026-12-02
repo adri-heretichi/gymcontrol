@@ -13,8 +13,37 @@ class Asistencia extends Model
 
     public const MAX_PERMANENCIA_AUTOMATICA_MINUTOS = 1440;
 
+    public const MOTIVO_CIERRE_AUTOMATICO = 'Cierre automático · salida no registrada';
+
+    public function estaAbierta(): bool
+    {
+        return $this->hora_salida === null && $this->cierre_automatico_at === null;
+    }
+
+    public function scopeAbierta($query)
+    {
+        return $query->whereNull('hora_salida')->whereNull('cierre_automatico_at');
+    }
+
+    public function scopeCerrada($query)
+    {
+        return $query->where(fn ($query) => $query->whereNotNull('hora_salida')->orWhereNotNull('cierre_automatico_at'));
+    }
+
+    public function getSalidaMostradaAttribute(): string
+    {
+        if ($this->cierre_automatico_at) {
+            return self::MOTIVO_CIERRE_AUTOMATICO.' ('.$this->cierre_automatico_at->format('d/m/Y H:i:s').' · Sistema)';
+        }
+
+        return $this->hora_salida ?? 'En sala';
+    }
+
     public function requiereRevision(?\Carbon\Carbon $momento = null): bool
     {
+        if ($this->cierre_automatico_at) {
+            return false;
+        }
         if ($this->hora_salida) {
             return $this->tiempo_permanencia !== null
                 && ($this->tiempo_permanencia < 0
@@ -31,6 +60,7 @@ class Asistencia extends Model
     public function scopeConPermanenciaVerificable($query)
     {
         return $query->whereNotNull('hora_salida')
+            ->whereNull('cierre_automatico_at')
             ->whereBetween('tiempo_permanencia', [0, self::MAX_PERMANENCIA_AUTOMATICA_MINUTOS]);
     }
 
@@ -50,12 +80,14 @@ class Asistencia extends Model
         'operador_ingreso_id',
         'metodo_salida',
         'operador_salida_id',
+        'cierre_automatico_at',
     ];
 
     // Indica cómo deben transformarse ciertos campos al acceder a ellos
     protected $casts = [
         'fecha' => 'date',
         'fecha_salida' => 'date',
+        'cierre_automatico_at' => 'datetime',
     ];
 
     // Relación de Muchos a Uno: Una asistencia física pertenece a un socio
@@ -73,6 +105,10 @@ class Asistencia extends Model
     // Accessor para formatear el tiempo de permanencia de forma amigable
     public function getPermanenciaFormateadaAttribute(): string
     {
+        if ($this->cierre_automatico_at) {
+            return 'Desconocida';
+        }
+
         if ($this->requiereRevision()) {
             return 'Permanencia pendiente de revisión';
         }

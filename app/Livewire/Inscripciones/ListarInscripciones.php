@@ -12,6 +12,7 @@ use App\Services\InscripcionService;
 use App\Services\SolicitudService;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -30,6 +31,9 @@ class ListarInscripciones extends Component
     public $disciplinaId = '';
 
     public $grupoId = '';
+
+    #[Locked]
+    public ?int $esperaConfirmadaId = null;
 
     // Modales de acción
     public $mostrarModalRechazar = false;
@@ -56,6 +60,13 @@ class ListarInscripciones extends Component
         'disciplinaId' => ['except' => ''],
         'grupoId' => ['except' => ''],
     ];
+
+    public function mount(): void
+    {
+        if (request()->filled('espera_confirmada') && request()->hasValidSignature()) {
+            $this->esperaConfirmadaId = request()->integer('espera_confirmada');
+        }
+    }
 
     public function updatingBuscar()
     {
@@ -409,6 +420,11 @@ class ListarInscripciones extends Component
                 ->map(fn ($esperas) => $esperas->first()->id);
         }
 
+        $posicionEsperaConfirmada = $this->tab === 'espera' && $this->esperaConfirmadaId
+            ? ListaEspera::query()->whereKey($this->esperaConfirmadaId)
+                ->where('estado', ListaEspera::ESTADO_ESPERANDO)->value('posicion')
+            : null;
+
         return view('livewire.inscripciones.listar-inscripciones', [
             'datos' => $datos,
             'disciplinas' => $disciplinas,
@@ -419,6 +435,7 @@ class ListarInscripciones extends Component
             'conteoEspera' => $conteoEspera,
             'conteoHistorial' => $conteoHistorial,
             'primerasEsperas' => $primerasEsperas,
+            'posicionEsperaConfirmada' => $posicionEsperaConfirmada,
         ])->layout('layouts.app');
     }
 }

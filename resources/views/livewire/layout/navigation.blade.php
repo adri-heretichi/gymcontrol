@@ -21,7 +21,7 @@ new class extends Component
 <nav data-gym-sync="operators permissions" x-data="{ open: false }" class="relative z-30 border-b border-orange-100 bg-white shadow-sm">
     @php
         $modules = [
-            ['label' => 'Panel Administrativo', 'route' => 'dashboard', 'active' => ['dashboard', 'solicitudes.*']],
+            ['label' => auth()->user()->esRecepcionista() ? 'Panel de Recepción' : 'Panel Administrativo', 'route' => 'dashboard', 'active' => ['dashboard', 'solicitudes.*']],
             ['label' => 'Socios', 'route' => 'socios.index', 'active' => ['socios.*', 'inscripciones.*']],
             ['label' => 'Membresías', 'route' => 'membresias.index', 'active' => ['membresias.*', 'disciplinas.*', 'grupos.*']],
             ['label' => 'Aptos Físicos', 'route' => 'aptos-fisicos.index', 'active' => ['aptos-fisicos.*'], 'permission' => ['viewAny', \App\Models\AptoFisico::class]],

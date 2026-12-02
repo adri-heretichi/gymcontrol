@@ -450,10 +450,10 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
         $this->assertTrue(collect($estado['por_inscripcion'])->firstWhere('inscripcion_id', $inscripcionPagada->id)['habilitado']);
         $this->assertFalse(collect($estado['por_inscripcion'])->firstWhere('inscripcion_id', $inscripcionImpaga->id)['habilitado']);
 
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-15 12:00:00'));
         $this->actingAs($this->duena);
         Livewire::test(\App\Livewire\Socios\ListarSocios::class)
-            ->assertSee('Habilitado para 1 disciplina')
-            ->assertSee('Kickboxing Test');
+            ->assertSee('1 de 2 disciplinas habilitadas');
         Livewire::test(\App\Livewire\Pagos\ListarPagos::class)
             ->assertSee('Kickboxing Test')
             ->assertSee('$35.000,00');
@@ -876,6 +876,7 @@ class NucleoFuncionalPagosCoberturasTest extends TestCase
     /** Recaudación general devuelve datos correctos para dueña */
     public function test_recaudacion_general_duena(): void
     {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-15 12:00:00'));
         $socio1 = $this->crearSocio();
         $insc1  = $this->inscribirAprobado($socio1, $this->grupo1);
         $this->registrarPagoSimple($socio1, $insc1, '2026-11-01', '2026-11-30', 35000);

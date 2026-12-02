@@ -158,7 +158,9 @@
                     <td>{{ $asistencia->fecha->format('d/m/Y') }}</td>
                     <td style="font-family: monospace;">{{ $asistencia->hora_ingreso }}</td>
                     <td style="font-family: monospace;">
-                        @if($asistencia->hora_salida)
+                        @if($asistencia->cierre_automatico_at)
+                            {{ $asistencia->salida_mostrada }}
+                        @elseif($asistencia->hora_salida)
                             {{ $asistencia->hora_salida }}
                         @else
                             <span class="badge badge-success">En sala</span>

@@ -1,4 +1,4 @@
-export const RESOURCES = new Set(['members', 'groups', 'payments', 'medical', 'access', 'requests', 'operators', 'audit', 'permissions', 'availability', 'clock', '*']);
+export const RESOURCES = new Set(['members', 'groups', 'payments', 'medical', 'access', 'requests', 'operations', 'operators', 'audit', 'permissions', 'availability', 'clock', '*']);
 
 // El mismo cambio puede llegar por el canal operativo y el canal individual.
 export class SyncBatch {

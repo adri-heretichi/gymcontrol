@@ -14,21 +14,16 @@
         <div class="pb-6 border-b border-slate-200 dark:border-slate-800 mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
                 <h2 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Control de Ingreso y Salida</h2>
-                <p class="text-sm text-slate-500 dark:text-slate-300 mt-1 font-semibold">Validá el PIN, revisá el resultado y confirmá el ingreso.</p>
-            </div>
-            <div class="flex items-center gap-2">
-                <span class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900">
-                    <span class="w-2 h-2 mr-2 bg-indigo-500 rounded-full animate-ping"></span>
-                    Terminal Activa
-                </span>
+                <p class="text-sm text-slate-500 dark:text-slate-300 mt-1 font-semibold">{{ auth()->user()->esRecepcionista() ? 'Validá el PIN, revisá el resultado y confirmá el ingreso.' : 'Consultá las permanencias, los movimientos y los rechazos recientes.' }}</p>
             </div>
         </div>
 
         @include('livewire.realtime.recent-access-events')
 
         <!-- Layout de dos paneles -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="grid grid-cols-1 gap-8 {{ auth()->user()->esRecepcionista() ? 'lg:grid-cols-3' : '' }}">
 
+            @can('operar-acceso-manual')
             <!-- PANEL DE CONTROL (Izquierda - 2 columnas de ancho en desktop) -->
             <div class="lg:col-span-2 space-y-6">
 
@@ -95,7 +90,7 @@
                     @elseif($requiereSeleccionGrupo)
                         <div class="rounded-3xl border border-amber-300 bg-amber-50 p-8 dark:border-amber-800 dark:bg-amber-950/30">
                             <h3 class="text-xl font-black text-slate-900 dark:text-white">Elegí una actividad</h3>
-                            <p class="mt-2 text-sm text-slate-700 dark:text-slate-200">Hay más de un grupo en curso. Seleccioná uno y volvé a ingresar el PIN para validar.</p>
+                            <p class="mt-2 text-sm text-slate-700 dark:text-slate-200">Hay más de un grupo con ingreso disponible. Seleccioná uno y volvé a ingresar el PIN para validar.</p>
                             <label for="grupo-seleccionado" class="sr-only">Grupo de la actividad</label>
                             <select id="grupo-seleccionado" wire:model="grupoSeleccionado" class="mt-4 w-full rounded-xl border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
                                 <option value="">Seleccionar grupo</option>
@@ -215,6 +210,8 @@
 
             </div>
 
+            @endcan
+
             <!-- PANEL DE SOCIOS EN SALA (Derecha) -->
             <div class="bg-white dark:bg-slate-800 shadow-xl rounded-3xl border border-slate-100 dark:border-slate-800 p-6 flex flex-col h-[600px]">
                 <div class="border-b border-slate-100 dark:border-slate-700 pb-4 mb-4 flex justify-between items-center">
@@ -237,16 +234,18 @@
                                 </span>
                                 <div class="flex items-center gap-2 mt-2">
                                     <span class="text-xs text-slate-500 dark:text-slate-300 font-bold">{{ $asistencia->fecha->format('d/m/Y') }} · {{ \Carbon\Carbon::parse($asistencia->hora_ingreso)->format('H:i') }}</span>
-                                    <span class="rounded-full px-2 py-0.5 text-[10px] font-black {{ $asistencia->hora_salida ? 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' }}">
-                                        {{ $asistencia->requiereRevision() ? 'Requiere revisión' : ($asistencia->hora_salida ? 'Salida registrada' : 'En el gimnasio') }}
+                                    <span class="rounded-full px-2 py-0.5 text-[10px] font-black {{ !$asistencia->estaAbierta() ? 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' }}">
+                                        {{ $asistencia->requiereRevision() ? 'Requiere revisión' : ($asistencia->cierre_automatico_at ? 'Cerrada por el sistema' : ($asistencia->hora_salida ? 'Salida registrada' : 'En el gimnasio')) }}
                                     </span>
                                 </div>
-                                @if($asistencia->hora_salida)
+                                @if($asistencia->cierre_automatico_at)
+                                    <p class="mt-1 text-xs text-slate-500">{{ $asistencia->salida_mostrada }}</p>
+                                @elseif($asistencia->hora_salida)
                                     <p class="mt-1 text-xs text-slate-500">Salida: {{ ($asistencia->fecha_salida ?? $asistencia->fecha)->format('d/m/Y') }} {{ $asistencia->hora_salida }}</p>
                                 @endif
                             </div>
 
-                            @if(!$asistencia->hora_salida && !$asistencia->requiereRevision())
+                            @if(auth()->user()->can('operar-acceso-manual') && $asistencia->estaAbierta() && !$asistencia->requiereRevision())
                             <button
                                 wire:click="registrarSalidaManual({{ $asistencia->id }})"
                                 wire:loading.attr="disabled"

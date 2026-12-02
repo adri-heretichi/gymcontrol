@@ -134,9 +134,10 @@ class RealtimeSyncTest extends TestCase
     {
         $member = $this->member();
         $this->drainSetup();
-        Auditoria::registrar('acceso', 'acceso_denegado', $member, datosDespues: ['resultado' => 'fuera_de_horario', 'metodo' => 'pin']);
+        Auditoria::registrar('acceso', 'acceso_denegado', $member, datosDespues: ['resultado' => 'fuera_de_horario', 'metodo' => 'pin'], userId: $this->reception->id);
         app(RealtimeChanges::class)->flush();
         Event::assertDispatched(GymStateChanged::class, fn ($e) => $this->channel($e) === 'private-gym.reception' && $e->resources === ['access']);
+        Event::assertDispatched(GymStateChanged::class, fn ($e) => $this->channel($e) === 'private-gym.reception.'.$this->reception->id && $e->resources === ['operations']);
         $this->assertDatabaseCount('asistencias', 0);
         $this->actingAs($this->reception)->get('/dashboard')->assertSee('Últimos eventos de acceso')->assertSee('Denegado')->assertSee('Prueba Sincronización');
     }

@@ -17,6 +17,10 @@ class Auditoria extends Model
     // No utiliza updated_at, solo created_at
     const UPDATED_AT = null;
 
+    public const TIPOS_OPERACIONES_RECEPCION = [
+        'administrativo', 'acceso', 'asistencia', 'asistencia_fisica', 'asistencia_clase',
+    ];
+
     protected $fillable = [
         'user_id',
         'tipo_evento',
@@ -83,10 +87,11 @@ class Auditoria extends Model
         ?Model $entidad = null,
         ?array $datosAntes = null,
         ?array $datosDespues = null,
-        ?int $userId = null
+        ?int $userId = null,
+        bool $ejecutadoPorSistema = false,
     ): self {
         return self::create([
-            'user_id' => $userId ?? (auth()->check() ? auth()->id() : null),
+            'user_id' => $ejecutadoPorSistema ? null : ($userId ?? auth()->id()),
             'tipo_evento' => $tipoEvento,
             'accion' => $accion,
             'auditable_type' => $entidad ? get_class($entidad) : null,

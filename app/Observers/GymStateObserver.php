@@ -50,6 +50,11 @@ class GymStateObserver
         $changes = app(RealtimeChanges::class);
         if ($model instanceof Auditoria) {
             $changes->record(['audit'], 'owner', $model);
+            if ($model->user_id
+                && in_array($model->tipo_evento, Auditoria::TIPOS_OPERACIONES_RECEPCION, true)
+                && $model->usuario?->esRecepcionista()) {
+                $changes->record(['operations'], 'requester:'.(int) $model->user_id, $model);
+            }
             if ($model->tipo_evento === 'acceso') {
                 $changes->record(['access'], 'staff', $model);
 

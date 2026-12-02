@@ -258,7 +258,7 @@ class ListarAsistencias extends Component
     {
         Gate::authorize('registrar-asistencia-clase');
         $permanencia = Asistencia::query()
-            ->whereNull('hora_salida')
+            ->abierta()
             ->with('socio')
             ->findOrFail($asistenciaId);
         $grupo = Grupo::findOrFail($grupoId);
@@ -405,9 +405,9 @@ class ListarAsistencias extends Component
 
         // Filtro por estado
         if ($this->estado === 'en_sala') {
-            $query->whereNull('hora_salida');
+            $query->abierta();
         } elseif ($this->estado === 'finalizados') {
-            $query->whereNotNull('hora_salida');
+            $query->cerrada();
         }
 
         // Ordenar cronológicamente descendente
@@ -418,7 +418,7 @@ class ListarAsistencias extends Component
             'asistencias' => $query->paginate(10),
             'permanenciasAbiertas' => Asistencia::query()
                 ->with(['socio.inscripciones.grupo.disciplina'])
-                ->whereNull('hora_salida')
+                ->abierta()
                 ->orderByDesc('fecha')
                 ->orderByDesc('hora_ingreso')
                 ->limit(30)

@@ -219,7 +219,7 @@
                             </p>
                         @endif
                         @if($opcionesActividad)
-                            <label for="grupo-seleccionado" class="mt-4 block text-sm font-bold text-white">Hay más de una actividad en curso. Seleccioná el grupo y volvé a ingresar el PIN.</label>
+                            <label for="grupo-seleccionado" class="mt-4 block text-sm font-bold text-white">Hay más de una actividad con ingreso disponible. Seleccioná el grupo y volvé a ingresar el PIN.</label>
                             <select id="grupo-seleccionado" wire:model="grupoSeleccionado" class="mt-2 w-full rounded-xl border-slate-600 bg-slate-900 text-white">
                                 <option value="">Seleccionar grupo</option>
                                 @foreach($opcionesActividad as $opcion)
