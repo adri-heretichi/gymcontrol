@@ -68,6 +68,7 @@ class ControlAcceso extends Component
             grupoId: $this->grupoSeleccionado
         );
         $this->identificador = '';
+        app(ControlAccesoService::class)->auditarConsulta($resultado, 'pin_recepcion', auth()->id());
 
         $this->actualizarResultado($resultado);
         $this->puedeConfirmarIngreso = $resultado['autorizado'];

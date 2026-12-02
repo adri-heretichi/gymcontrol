@@ -163,6 +163,30 @@ class ControlAccesoService
         return $resultado;
     }
 
+    /**
+     * Audita una consulta de credencial que no registra ingreso ni salida
+     * (PIN consultado en Recepción o apertura del QR en el celular).
+     */
+    public function auditarConsulta(array $resultado, string $canal, ?int $operadorId = null): void
+    {
+        $socio = ($resultado['socio'] ?? null) instanceof Socio ? $resultado['socio'] : null;
+        $actividad = $resultado['actividad'] ?? null;
+        $prefijo = $canal === 'qr_movil' ? 'consulta_qr' : 'consulta_pin';
+
+        Auditoria::registrar(
+            tipoEvento: 'acceso',
+            accion: $prefijo.($resultado['autorizado'] ? '_aprobada' : '_rechazada'),
+            entidad: $socio,
+            datosDespues: [
+                'resultado' => $resultado['codigo'],
+                'metodo' => $canal,
+                'grupo_id' => is_array($actividad) && isset($actividad['grupo_id']) ? (int) $actividad['grupo_id'] : null,
+                'registra_ingreso' => false,
+            ],
+            userId: $operadorId
+        );
+    }
+
     public function puedeCerrarPermanenciaPorCredencial(string $identificador, string $metodo): bool
     {
         if ($identificador === '' || ! in_array($metodo, [self::METODO_PIN, self::METODO_QR], true)) {

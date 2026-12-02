@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AptoFisico;
+use App\Models\Auditoria;
 use App\Models\Socio;
 use App\Services\CertificadoMedicoService;
 use Illuminate\Http\Request;
@@ -65,7 +66,7 @@ class AptoFisicoApiController extends Controller
         ], 201);
     }
 
-    public function descargar(AptoFisico $aptoFisico)
+    public function descargar(Request $request, AptoFisico $aptoFisico)
     {
         Gate::authorize('view', $aptoFisico);
 
@@ -75,6 +76,11 @@ class AptoFisicoApiController extends Controller
                 'message' => 'El documento no está disponible.',
             ], 404);
         }
+
+        Auditoria::registrar('medico', 'certificado_descargado', $aptoFisico, datosDespues: [
+            'socio_id' => $aptoFisico->socio_id,
+            'canal' => 'api',
+        ], userId: $request->user()?->id);
 
         return Storage::disk('local')->response($aptoFisico->archivo);
     }

@@ -582,7 +582,9 @@ class NucleoFuncionalControlAccesoTest extends TestCase
         $this->get(route('terminal.scan', $this->socio->token))->assertForbidden();
 
         $this->assertDatabaseCount('asistencias', 0);
-        $this->assertDatabaseCount('auditorias', 0);
+        // Abrir el QR se audita solo como consulta, nunca como ingreso.
+        $this->assertSame(2, Auditoria::where('accion', 'like', 'consulta_qr_%')->count());
+        $this->assertSame(0, Auditoria::whereIn('accion', ['acceso_autorizado', 'acceso_denegado'])->count());
     }
 
     public function test_qr_get_does_not_register_an_entry_or_close_an_existing_permanence(): void
@@ -602,7 +604,8 @@ class NucleoFuncionalControlAccesoTest extends TestCase
             ->assertSee('Registrar salida');
 
         $this->assertNull($entrada['asistencia']->fresh()->hora_salida);
-        $this->assertSame($auditCount, Auditoria::count());
+        $this->assertSame($auditCount + 1, Auditoria::count());
+        $this->assertSame(1, Auditoria::where('accion', 'like', 'consulta_qr_%')->count());
         $this->assertSame(1, Asistencia::where('socio_id', $this->socio->id)->count());
     }
 
