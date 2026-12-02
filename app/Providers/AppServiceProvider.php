@@ -79,6 +79,11 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(CommandFinished::class, fn () => app(RealtimeChanges::class)->flush());
         Queue::after(fn () => app(RealtimeChanges::class)->flush());
 
+        // API: límite por usuario autenticado (o por IP si todavía no hay token válido).
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(
+            max(1, (int) config('gymcontrol.api_peticiones_por_minuto', 60))
+        )->by(($usuario = $request->user('sanctum') ?? $request->user()) ? 'usuario:'.$usuario->getAuthIdentifier() : 'ip:'.$request->ip()));
+
         // Auditoría de inicio y cierre de sesión web.
         Event::listen(Login::class, [AuditoriaAutenticacion::class, 'login']);
         Event::listen(Logout::class, [AuditoriaAutenticacion::class, 'logout']);
