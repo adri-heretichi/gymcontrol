@@ -393,9 +393,11 @@ class NucleoFuncionalCredencialesTest extends TestCase
             ->assertSee($grupo->disciplina->nombre);
 
         $this->actingAs($this->recepcionista);
+        // Recepción también ve el PIN y el QR de una credencial activa, pero no puede gestionarla.
         Livewire::test(VerSocio::class, ['socio' => $this->socio])
             ->assertSee('000123')
-            ->assertSee('QR de acceso');
+            ->assertSee('QR de acceso')
+            ->assertDontSee('Revocar credenciales');
         $this->get(route('socios.qr', $this->socio))->assertOk();
     }
 

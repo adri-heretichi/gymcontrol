@@ -29,6 +29,9 @@
         <env name="REVERB_PORT" value="8080"/>
         <env name="REVERB_SCHEME" value="http"/>
         <env name="CACHE_STORE" value="array"/>
+        <!-- La caché compartida de seguridad usa «array» en la suite para que cada test quede aislado;
+             SeguridadCacheCompartidaTest prueba explícitamente el store «file» con peticiones independientes. -->
+        <env name="GYM_CACHE_STORE" value="array"/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>

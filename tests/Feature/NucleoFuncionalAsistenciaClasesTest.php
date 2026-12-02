@@ -157,7 +157,8 @@ class NucleoFuncionalAsistenciaClasesTest extends TestCase
         \Livewire\Livewire::test(\App\Livewire\ControlAcceso::class)
             ->assertSee('Requiere revisión')
             ->assertDontSeeHtml('wire:click="registrarSalidaManual(' . $entry->id . ')"')
-            ->call('registrarSalidaManual', $entry->id);
+            ->call('registrarSalidaManual', $entry->id)
+            ->call('confirmarSalidaManual');
         $this->assertNull($entry->fresh()->hora_salida);
     }
 
@@ -485,7 +486,8 @@ class NucleoFuncionalAsistenciaClasesTest extends TestCase
             '17:55:00',
             '2026-11-09',
             '20:10:00',
-            $this->duena
+            $this->duena,
+            'El socio olvidó marcar la salida'
         );
         $this->assertSame(135, $corrected->tiempo_permanencia);
         $this->assertDatabaseHas('auditorias', [
@@ -556,7 +558,8 @@ class NucleoFuncionalAsistenciaClasesTest extends TestCase
             $mark,
             AsistenciaClaseService::ESTADO_TARDE,
             '18:30:00',
-            $this->duena
+            $this->duena,
+            'Llegó tarde según la profesora'
         );
         $this->assertSame(AsistenciaClaseService::ESTADO_TARDE, $corrected->estado);
         $audit = Auditoria::where('accion', 'asistencia_clase_corregida')->firstOrFail();
@@ -614,6 +617,7 @@ class NucleoFuncionalAsistenciaClasesTest extends TestCase
                 'hora_ingreso' => '18:00:00',
                 'fecha_salida' => '2026-11-09',
                 'hora_salida' => '20:10:00',
+                'motivo' => 'El socio olvidó marcar la salida',
             ])
             ->assertOk()
             ->assertJsonPath('data.tiempo_permanencia', 130);

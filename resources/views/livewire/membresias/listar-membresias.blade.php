@@ -65,7 +65,7 @@
                             </p>
                         </div>
 
-                        @if (auth()->user()->rol === 'admin')
+                        @if (auth()->user()->esDuena())
                             <div class="flex flex-wrap gap-2">
                                 <a
                                     href="{{ route('disciplinas.edit', ['disciplina' => $membresiaSeleccionada->id, 'origen' => 'membresias']) }}"
@@ -124,7 +124,7 @@
                                         <span class="font-bold text-slate-600 dark:text-slate-300">Vacantes: {{ $vacantes }}</span>
                                     </div>
 
-                                    @if (auth()->user()->rol === 'admin')
+                                    @if (auth()->user()->esDuena())
                                         <div class="mt-4">
                                             <a
                                                 href="{{ route('grupos.edit', ['grupo' => $grupo->id, 'origen' => 'membresias']) }}"

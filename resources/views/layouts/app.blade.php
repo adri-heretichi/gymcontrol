@@ -21,6 +21,7 @@
         <div class="min-h-screen bg-gray-100 flex flex-col">
             <livewire:layout.navigation />
             <x-gym.realtime-status />
+            <x-gym.aviso-inactividad />
 
             <!-- Banner del clima fijo debajo de la navegación -->
             <div id="clima-banner-app"

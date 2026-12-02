@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Str;
+use App\Rules\ArchivoCertificadoMedico;
 use App\Models\AptoFisico;
 use App\Models\Auditoria;
 use App\Models\Socio;
@@ -272,8 +274,8 @@ class CertificadoMedicoService
         ], [
             'fecha_emision' => ['required', 'date'],
             'fecha_vencimiento' => ['required', 'date', 'after_or_equal:fecha_emision'],
-            'archivo' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:4096'],
-        ])->validate();
+            'archivo' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:4096', new ArchivoCertificadoMedico],
+        ], ['archivo.mimes' => ArchivoCertificadoMedico::MENSAJE])->validate();
 
         $emision = Carbon::parse($fechaEmision)->startOfDay();
         $vencimiento = Carbon::parse($fechaVencimiento)->startOfDay();
@@ -289,7 +291,12 @@ class CertificadoMedicoService
                 $socio, $emision, $vencimiento, $estado, $archivo, $operador, &$path
             ) {
                 if ($archivo) {
-                    $path = $archivo->store('secure/aptos_fisicos', 'local');
+                    // Nombre aleatorio y extensión según el contenido real: nunca se usa el nombre que envió el usuario.
+                    $path = $archivo->storeAs(
+                        'secure/aptos_fisicos',
+                        Str::random(40).'.'.ArchivoCertificadoMedico::extensionReal($archivo),
+                        'local'
+                    );
                     if ($path === false) {
                         throw new \RuntimeException('No se pudo guardar el archivo médico en el almacenamiento privado.');
                     }

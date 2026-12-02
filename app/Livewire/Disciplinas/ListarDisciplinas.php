@@ -39,7 +39,7 @@ class ListarDisciplinas extends Component
             abort(403, 'Sesión no activa.');
         }
 
-        if (auth()->user()->rol !== 'admin') {
+        if (! auth()->user()->esDuena()) {
             session()->flash('error', 'No tienes permisos para modificar el estado de la disciplina.');
 
             return;
@@ -74,7 +74,7 @@ class ListarDisciplinas extends Component
             abort(403, 'Sesión no activa.');
         }
 
-        if (auth()->user()->rol !== 'admin') {
+        if (! auth()->user()->esDuena()) {
             session()->flash('error', 'No tienes permisos para eliminar disciplinas.');
 
             return;

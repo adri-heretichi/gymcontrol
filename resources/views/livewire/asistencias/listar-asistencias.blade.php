@@ -422,6 +422,24 @@
                             </div>
                         </div>
 
+                        <div class="modal-body pt-0 space-y-3">
+                            <div>
+                                <label for="motivoCorreccion" class="form-label">Motivo de la corrección (obligatorio)</label>
+                                <textarea id="motivoCorreccion" wire:model="motivoCorreccion" rows="2" maxlength="1000" class="form-input" placeholder="Por ejemplo: el socio olvidó marcar la salida"></textarea>
+                                @error('motivo') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
+                            </div>
+                            @if($correccionRequiereConfirmacion)
+                                <div class="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                                    <p class="font-semibold">Este registro tiene más de 30 días.</p>
+                                    <label class="mt-1 flex items-start gap-2">
+                                        <input type="checkbox" wire:model="confirmoCorreccionAntigua" class="mt-0.5 rounded border-gray-300">
+                                        <span>Confirmo que quiero corregir un registro de más de 30 días.</span>
+                                    </label>
+                                    @error('confirmacion') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
+                                </div>
+                            @endif
+                        </div>
+
                         <!-- Botonera / Footer -->
                         <div class="modal-footer">
                             <button 
@@ -469,6 +487,24 @@
                                 <input id="classAttendanceTime" type="time" step="1" wire:model="classAttendanceTime" class="form-input">
                                 @error('classAttendanceTime') <span class="text-xs text-rose-500">{{ $message }}</span> @enderror
                             </div>
+                        </div>
+
+                        <div class="modal-body pt-0 space-y-3">
+                            <div>
+                                <label for="motivoCorreccionClase" class="form-label">Motivo de la corrección (obligatorio)</label>
+                                <textarea id="motivoCorreccionClase" wire:model="motivoCorreccion" rows="2" maxlength="1000" class="form-input" placeholder="Por ejemplo: el socio olvidó marcar la salida"></textarea>
+                                @error('motivo') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
+                            </div>
+                            @if($correccionRequiereConfirmacion)
+                                <div class="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                                    <p class="font-semibold">Este registro tiene más de 30 días.</p>
+                                    <label class="mt-1 flex items-start gap-2">
+                                        <input type="checkbox" wire:model="confirmoCorreccionAntigua" class="mt-0.5 rounded border-gray-300">
+                                        <span>Confirmo que quiero corregir un registro de más de 30 días.</span>
+                                    </label>
+                                    @error('confirmacion') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
+                                </div>
+                            @endif
                         </div>
                         <div class="modal-footer">
                             <button wire:click="$set('showClassEditModal', false)" class="btn-secondary">Cancelar</button>

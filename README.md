@@ -93,6 +93,18 @@ TERMINAL_SOLO_RED_LOCAL=true
 
 Nunca usar `gymcontrol` si contiene los datos históricos de otra instalación. No publicar contraseñas.
 
+#### Caché de los controles de seguridad
+
+`CACHE_STORE=array` está bien para la caché general, pero no sirve para recordar datos entre una petición y otra. Por eso tres controles de seguridad usan su propia caché, configurada en `config/gymcontrol.php` como `cache_store` (variable `GYM_CACHE_STORE`, por defecto `file`):
+
+- la última interacción real del operador, con la que el servidor cierra la sesión por inactividad aunque el navegador no corra el temporizador;
+- el candado que evita registrar dos cobros simultáneos con el mismo número de operación;
+- el agrupado de los accesos prohibidos (403) auditados.
+
+Con `file` los datos quedan en `storage/framework/cache/data`, que tiene que existir y tener permiso de escritura (su contenido está excluido de git). Sirve mientras la aplicación corre en un solo servidor, como en XAMPP.
+
+**Si en el futuro se publica en un hosting con más de un servidor**, cambiar `GYM_CACHE_STORE` a `database` (requiere la tabla `cache`, que ya crea la migración base) o `redis`, para que todos los servidores compartan esos datos. Nunca usar `array`: el cierre por inactividad en el servidor dejaría de funcionar.
+
 ### Alternativa SQLite aislada
 
 Para probar sin MySQL, crear un archivo nuevo en esta copia:

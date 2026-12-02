@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Socios;
 
+use App\Support\ReglasSocio;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Auditoria;
 use App\Models\Disciplina;
@@ -95,12 +96,12 @@ class CrearSocio extends Component
     protected function rules()
     {
         return [
-            'nombre' => 'required|string|min:2|max:255',
-            'apellido' => 'required|string|min:2|max:255',
-            'dni' => 'required|digits_between:7,10|unique:socios,dni',
+            'nombre' => ReglasSocio::nombre(),
+            'apellido' => ReglasSocio::nombre(),
+            'dni' => [...ReglasSocio::dni(), 'unique:socios,dni'],
             'sexo' => 'required|in:M,F',
             'correo' => 'nullable|email|unique:socios,correo|max:255',
-            'celular' => 'nullable|string|max:50',
+            'celular' => ReglasSocio::telefono(),
             'fecha_alta' => 'required|date',
             'foto' => 'nullable', // Regla preparada para futuras integraciones de uploads
             'estado' => 'required|in:activo,inactivo',
@@ -124,7 +125,6 @@ class CrearSocio extends Component
         'nombre.required' => 'El nombre es obligatorio.',
         'apellido.required' => 'El apellido es obligatorio.',
         'dni.required' => 'El DNI es obligatorio.',
-        'dni.digits_between' => 'El DNI debe contener entre 7 y 10 números.',
         'dni.unique' => 'Este DNI ya se encuentra registrado.',
         'sexo.required' => 'Debe seleccionar el sexo.',
         'correo.email' => 'El formato del correo electrónico es inválido.',
@@ -142,7 +142,8 @@ class CrearSocio extends Component
     public function guardar()
     {
         $this->authorize('create', Socio::class);
-        $data = $this->validate();
+        $this->normalizarDatosPersonales();
+        $data = $this->validate($this->rules(), array_merge($this->messages, ReglasSocio::mensajes()));
         if (! auth()->user()->esDuena() && $this->decision_medica !== 'pendiente') {
             throw ValidationException::withMessages(['decision_medica' => 'Solo la dueña puede resolver el requisito médico.']);
         }
@@ -232,5 +233,16 @@ class CrearSocio extends Component
             'mediosPago' => Pago::mediosParaRegistrar(auth()->user()),
             'socioConDni' => $this->getErrorBag()->has('dni') ? Socio::where('dni', $this->dni)->value('id') : null,
         ])->layout('layouts.app');
+    }
+
+    /**
+     * Saca espacios repetidos de nombre, apellido, DNI y teléfono antes de validar.
+     */
+    private function normalizarDatosPersonales(): void
+    {
+        $this->nombre = ReglasSocio::limpiarTexto($this->nombre);
+        $this->apellido = ReglasSocio::limpiarTexto($this->apellido);
+        $this->dni = ReglasSocio::limpiarTexto($this->dni);
+        $this->celular = ReglasSocio::limpiarTexto($this->celular) ?: null;
     }
 }

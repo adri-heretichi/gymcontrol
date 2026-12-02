@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Auditoria;
 use App\Models\User;
+use App\Services\SesionOperadorService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
@@ -32,13 +34,25 @@ new class extends Component
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
         ]);
 
+        $antes = $user->only(['name', 'email']);
         $user->fill($validated);
 
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
         }
 
+        $cambios = array_values(array_intersect(array_keys($user->getDirty()), ['name', 'email']));
         $user->save();
+
+        if ($cambios !== []) {
+            Auditoria::registrar('seguridad', 'perfil_actualizado', $user,
+                datosAntes: array_intersect_key($antes, array_flip($cambios)),
+                datosDespues: $user->only($cambios),
+                userId: $user->id);
+        }
+
+        // Un cambio de correo cierra las otras sesiones del operador, pero no esta.
+        app(SesionOperadorService::class)->sincronizarSesionActual(request(), $user);
 
         $this->dispatch('profile-updated', name: $user->name);
     }

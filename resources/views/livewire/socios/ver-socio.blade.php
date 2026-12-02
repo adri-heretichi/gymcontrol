@@ -51,7 +51,7 @@
                     <span>Exportar Ficha (PDF)</span>
                 </a>
 
-                @if(auth()->check() && auth()->user()->rol === 'admin')
+                @if(auth()->check() && auth()->user()->esDuena())
                     <a href="{{ route('socios.edit', $socio->id) }}" class="btn-primary">
                         <svg class="w-4 h-4 mr-2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
@@ -144,10 +144,14 @@
                                     CREDENCIAL
                                 </span>
                                 @if($socio->tieneCredencialesActivas())
-                                    <span class="block text-center text-xs text-slate-400 mb-1">PIN de seis dígitos</span>
-                                    <code data-credential-pin class="text-2xl font-mono font-black tracking-widest block text-center text-amber-400">
-                                        {{ $socio->pin }}
-                                    </code>
+                                    @can('verCredencial', $socio)
+                                        <span class="block text-center text-xs text-slate-400 mb-1">PIN de seis dígitos</span>
+                                        <code data-credential-pin class="text-2xl font-mono font-black tracking-widest block text-center text-amber-400">
+                                            {{ $socio->pin }}
+                                        </code>
+                                    @else
+                                        <span class="block text-center text-sm font-bold text-emerald-400">Credencial emitida</span>
+                                    @endcan
                                 @else
                                     <span class="block text-center text-sm font-bold text-slate-400">
                                         {{ $socio->estado_credencial === 'revocado' ? 'Revocada' : 'Sin emitir' }}
@@ -166,8 +170,8 @@
                 <!-- QR persistente de la credencial -->
                 <div class="rounded-2xl border border-slate-800 bg-black p-5 text-center">
                     <p class="mb-3 text-xs font-black uppercase tracking-widest text-amber-400">QR de acceso · Fénix</p>
-                    @if($socio->tieneCredencialesActivas())
-                        <img src="{{ route('socios.qr', ['socio' => $socio, 'v' => hash_hmac('sha256', $socio->qr_token, config('app.key'))]) }}"
+                    @if($socio->tieneCredencialesActivas() && auth()->user()?->can('verCredencial', $socio))
+                        <img data-credential-qr src="{{ route('socios.qr', ['socio' => $socio, 'v' => hash_hmac('sha256', $socio->qr_token, config('app.key'))]) }}"
                              alt="QR de acceso"
                              class="mx-auto h-40 w-40 rounded bg-white p-1">
                         <p class="mt-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">Sistema GymControl</p>
@@ -592,7 +596,7 @@
                                             <a href="{{ route('aptos-fisicos.download', $apto->id) }}" target="_blank" class="btn-action-view">
                                                 Ver Certificado
                                             </a>
-                                            @if(auth()->check() && auth()->user()->rol === 'admin')
+                                            @if(auth()->check() && auth()->user()->esDuena())
                                                 <a href="{{ route('aptos-fisicos.edit', $apto->id) }}" class="btn-action-edit" wire:navigate>
                                                     Editar
                                                 </a>

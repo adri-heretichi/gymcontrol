@@ -106,7 +106,7 @@
                     </div>
 
                     <!-- Estado del Socio: Solo visible / editable por Administradores -->
-                    @if(auth()->check() && auth()->user()->rol === 'admin')
+                    @if(auth()->check() && auth()->user()->esDuena())
                         <div class="mt-6 max-w-xs">
                             <label for="estado" class="form-label">Estado de la Ficha (Baja Lógica)</label>
                             <select id="estado" wire:model="estado" class="form-input">

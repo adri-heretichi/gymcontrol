@@ -23,6 +23,9 @@ class ScanQrController extends Controller
             ControlAccesoService::METODO_QR
         );
 
+        // Se audita como consulta: abrir el QR no cuenta como ingreso.
+        $controlAcceso->auditarConsulta($resultado, 'qr_movil', null, $token);
+
         return $this->respuestaMovil($resultado, $token, false, $puedeSalir);
     }
 

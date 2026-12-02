@@ -20,7 +20,7 @@
                     <h2 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Catálogo de Disciplinas</h2>
                     <p class="text-sm text-slate-500 dark:text-slate-300 mt-1 font-semibold">Gestión de actividades y artes marciales del Gimnasio Fénix</p>
                 </div>
-                @if(auth()->check() && auth()->user()->rol === 'admin')
+                @if(auth()->check() && auth()->user()->esDuena())
                 <div class="flex-shrink-0">
                     <a href="{{ route('disciplinas.create') }}" class="btn-primary" wire:navigate>
                         <svg class="w-4 h-4 mr-2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -58,7 +58,7 @@
                             <th class="custom-table-th">Descripción</th>
                             <th class="custom-table-th text-center">Grupos</th>
                             <th class="custom-table-th">Estado</th>
-                            @if(auth()->check() && auth()->user()->rol === 'admin')
+                            @if(auth()->check() && auth()->user()->esDuena())
                                 <th class="custom-table-th text-center">Acciones</th>
                             @endif
                         </tr>
@@ -92,7 +92,7 @@
                                     @endif
                                 </td>
                                 <!-- Acciones (Admin only) -->
-                                @if(auth()->check() && auth()->user()->rol === 'admin')
+                                @if(auth()->check() && auth()->user()->esDuena())
                                     <td class="custom-table-td text-center">
                                         <div class="flex items-center justify-center gap-2">
                                             <!-- Editar -->
@@ -134,7 +134,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ auth()->check() && auth()->user()->rol === 'admin' ? 5 : 4 }}" class="custom-table-td text-center text-slate-400 dark:text-slate-500 italic py-8">
+                                <td colspan="{{ auth()->check() && auth()->user()->esDuena() ? 5 : 4 }}" class="custom-table-td text-center text-slate-400 dark:text-slate-500 italic py-8">
                                     No se encontraron disciplinas registradas.
                                 </td>
                             </tr>

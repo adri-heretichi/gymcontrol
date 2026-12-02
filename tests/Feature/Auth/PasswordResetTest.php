@@ -69,8 +69,8 @@ class PasswordResetTest extends TestCase
         Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
             $component = Volt::test('pages.auth.reset-password', ['token' => $notification->token])
                 ->set('email', $user->email)
-                ->set('password', 'password')
-                ->set('password_confirmation', 'password');
+                ->set('password', 'NuevaClave2026')
+                ->set('password_confirmation', 'NuevaClave2026');
 
             $component->call('resetPassword');
 

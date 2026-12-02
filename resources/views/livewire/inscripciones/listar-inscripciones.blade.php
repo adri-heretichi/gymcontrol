@@ -220,7 +220,7 @@
                                 <td class="custom-table-td text-center">
                                     <div class="flex items-center justify-center gap-1.5 flex-wrap">
                                         @if($tab === 'pendientes')
-                                            @if(auth()->user()->rol === 'admin')
+                                            @if(auth()->user()->esDuena())
                                                 <!-- Dueña: Aprobar -->
                                                 <button
                                                     wire:click="aprobar({{ $item->id }})"
@@ -247,21 +247,21 @@
                                             <button
                                                 wire:click="abrirModalCambio({{ $item->id }})"
                                                 class="btn-action-edit"
-                                                title="{{ auth()->user()->rol === 'admin' ? 'Cambiar a otro grupo' : 'Solicitar pase a otro grupo' }}"
+                                                title="{{ auth()->user()->esDuena() ? 'Cambiar a otro grupo' : 'Solicitar pase a otro grupo' }}"
                                             >
-                                                {{ auth()->user()->rol === 'admin' ? 'Cambiar Grupo' : 'Solicitar Cambio' }}
+                                                {{ auth()->user()->esDuena() ? 'Cambiar Grupo' : 'Solicitar Cambio' }}
                                             </button>
                                             <!-- Dar de Baja -->
                                             <button
                                                 wire:click="abrirModalBaja({{ $item->id }})"
                                                 class="btn-action-danger"
-                                                title="{{ auth()->user()->rol === 'admin' ? 'Registrar baja autorizada' : 'Solicitar baja de grupo' }}"
+                                                title="{{ auth()->user()->esDuena() ? 'Registrar baja autorizada' : 'Solicitar baja de grupo' }}"
                                             >
-                                                {{ auth()->user()->rol === 'admin' ? 'Dar Baja' : 'Solicitar Baja' }}
+                                                {{ auth()->user()->esDuena() ? 'Dar Baja' : 'Solicitar Baja' }}
                                             </button>
 
                                         @elseif($tab === 'espera')
-                                            @if(auth()->user()->rol === 'admin')
+                                            @if(auth()->user()->esDuena())
                                                 <!-- Dueña: Incorporar si hay vacantes -->
                                                 @if($item->grupo->vacantesDisponibles() > 0)
                                                     @if((int) $primerasEsperas->get($item->grupo_id) === (int) $item->id)
@@ -376,13 +376,13 @@
             <div class="modal-panel sm:max-w-md">
                 <div class="modal-header">
                     <h3 class="text-lg font-black text-slate-900 dark:text-white">
-                        {{ auth()->user()->rol === 'admin' ? 'Registrar Baja de Grupo' : 'Solicitar Baja de Grupo' }}
+                        {{ auth()->user()->esDuena() ? 'Registrar Baja de Grupo' : 'Solicitar Baja de Grupo' }}
                     </h3>
                     <button wire:click="cerrarModalBaja" class="text-slate-400 hover:text-slate-600">&times;</button>
                 </div>
                 <div class="modal-body">
                     <p class="text-xs text-slate-500 dark:text-slate-400">
-                        {{ auth()->user()->rol === 'admin'
+                        {{ auth()->user()->esDuena()
                             ? 'Al efectivizar la baja, la plaza quedará liberada inmediatamente y se notificará si hay alumnos en lista de espera.'
                             : 'La solicitud de baja será enviada a la dueña para su autorización.' }}
                     </p>
@@ -405,7 +405,7 @@
                         Cancelar
                     </button>
                     <button type="button" wire:click="confirmarBaja" class="btn-action-danger !py-2.5 !px-4 text-xs font-bold">
-                        {{ auth()->user()->rol === 'admin' ? 'Efectivizar Baja' : 'Enviar Solicitud de Baja' }}
+                        {{ auth()->user()->esDuena() ? 'Efectivizar Baja' : 'Enviar Solicitud de Baja' }}
                     </button>
                 </div>
             </div>
@@ -419,7 +419,7 @@
             <div class="modal-panel sm:max-w-lg">
                 <div class="modal-header">
                     <h3 class="text-lg font-black text-slate-900 dark:text-white">
-                        {{ auth()->user()->rol === 'admin' ? 'Cambio de Grupo Transaccional' : 'Solicitar Cambio de Grupo' }}
+                        {{ auth()->user()->esDuena() ? 'Cambio de Grupo Transaccional' : 'Solicitar Cambio de Grupo' }}
                     </h3>
                     <button wire:click="cerrarModalCambio" class="text-slate-400 hover:text-slate-600">&times;</button>
                 </div>
@@ -459,7 +459,7 @@
                         Cancelar
                     </button>
                     <button type="button" wire:click="confirmarCambio" class="btn-primary">
-                        {{ auth()->user()->rol === 'admin' ? 'Confirmar Cambio de Grupo' : 'Enviar Solicitud de Cambio' }}
+                        {{ auth()->user()->esDuena() ? 'Confirmar Cambio de Grupo' : 'Enviar Solicitud de Cambio' }}
                     </button>
                 </div>
             </div>

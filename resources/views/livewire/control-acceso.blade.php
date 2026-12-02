@@ -246,6 +246,15 @@
                             </div>
 
                             @if(auth()->user()->can('operar-acceso-manual') && $asistencia->estaAbierta() && !$asistencia->requiereRevision())
+                            @if($salidaPorConfirmarId === $asistencia->id)
+                                <div class="flex flex-col items-end gap-1" role="alertdialog" aria-label="Confirmar salida">
+                                    <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">¿Registrar la salida de {{ $salidaPorConfirmarSocio }}?</span>
+                                    <div class="flex gap-2">
+                                        <button type="button" wire:click="confirmarSalidaManual" wire:loading.attr="disabled" class="btn-action-danger">Confirmar salida</button>
+                                        <button type="button" wire:click="cancelarSalidaManual" class="btn-action-edit">Cancelar</button>
+                                    </div>
+                                </div>
+                            @else
                             <button
                                 wire:click="registrarSalidaManual({{ $asistencia->id }})"
                                 wire:loading.attr="disabled"
@@ -254,6 +263,7 @@
                             >
                                 Registrar salida
                             </button>
+                            @endif
                             @endif
                         </div>
                     @empty

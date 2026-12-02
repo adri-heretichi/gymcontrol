@@ -186,7 +186,7 @@ class RegistroSocioDisciplinasTest extends TestCase
         $this->assertSame('sin_emitir', $member->estado_credencial);
         $this->assertFalse(app(CredencialService::class)->evaluarRequisitosEmision($member)['habilitado']);
         app(CertificadoMedicoService::class)->registrarCertificado($member, '2026-11-01', '2027-11-01', $this->owner,
-            UploadedFile::fake()->create('certificado-ficticio.pdf', 1, 'application/pdf'));
+            UploadedFile::fake()->createWithContent('certificado-ficticio.pdf', "%PDF-1.4\nCertificado ficticio de prueba\n%%EOF"));
         Livewire::actingAs($this->owner)->test(VerSocio::class, ['socio' => $member])
             ->call('emitirCredenciales')->assertHasNoErrors();
         $this->assertSame('activo', $member->fresh()->estado_credencial);

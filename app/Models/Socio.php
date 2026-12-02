@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Support\Facades\Crypt;
 
 class Socio extends Model
 {
@@ -49,8 +51,33 @@ class Socio extends Model
     // Ocultar credenciales sensibles de serializaciones directas si se requiere
     protected $hidden = [
         'pin',
+        'pin_hash',
         'qr_token',
     ];
+
+    /**
+     * El PIN se guarda cifrado y, al asignarlo, se calcula su huella HMAC para
+     * buscarlo y garantizar que sea único. Se hace en el mutador (no en un
+     * evento del modelo) para que la huella nunca quede desfasada.
+     */
+    protected function pin(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $valor) => $valor === null || $valor === '' ? null : Crypt::decryptString($valor),
+            set: fn ($valor) => $valor === null || $valor === ''
+                ? ['pin' => null, 'pin_hash' => null]
+                : ['pin' => Crypt::encryptString((string) $valor), 'pin_hash' => self::huellaCredencial((string) $valor)],
+        );
+    }
+
+    /**
+     * Huella HMAC-SHA256 de una credencial (PIN o QR). Es la misma que se usa para
+     * reconocer credenciales revocadas.
+     */
+    public static function huellaCredencial(string $credencial): string
+    {
+        return hash_hmac('sha256', $credencial, (string) config('app.key'));
+    }
 
     // Indica cómo deben transformarse ciertos campos al acceder a ellos
     protected $casts = [

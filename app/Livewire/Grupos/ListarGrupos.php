@@ -48,7 +48,7 @@ class ListarGrupos extends Component
             abort(403, 'Sesión no activa.');
         }
 
-        if (auth()->user()->rol !== 'admin') {
+        if (! auth()->user()->esDuena()) {
             session()->flash('error', 'No tienes permisos para modificar el estado del grupo.');
 
             return;
@@ -83,7 +83,7 @@ class ListarGrupos extends Component
             abort(403, 'Sesión no activa.');
         }
 
-        if (auth()->user()->rol !== 'admin') {
+        if (! auth()->user()->esDuena()) {
             session()->flash('error', 'No tienes permisos para eliminar grupos.');
 
             return;

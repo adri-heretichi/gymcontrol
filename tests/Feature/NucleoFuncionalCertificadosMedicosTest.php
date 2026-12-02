@@ -404,7 +404,7 @@ class NucleoFuncionalCertificadosMedicosTest extends TestCase
         $this->actingAs($this->recepcionista);
         $this->assertFalse($this->recepcionista->can('create', AptoFisico::class));
 
-        $archivo = UploadedFile::fake()->create('certificado.pdf', 500, 'application/pdf');
+        $archivo = UploadedFile::fake()->createWithContent('certificado.pdf', "%PDF-1.4\nCertificado ficticio de prueba\n%%EOF");
 
         try {
             $this->service->registrarCertificado(
@@ -473,7 +473,7 @@ class NucleoFuncionalCertificadosMedicosTest extends TestCase
         $this->assertArrayNotHasKey('decision_medica_obs', $auditoriaDecision->datos_despues);
 
         // 2. Registro de certificado auditado
-        $archivoAuditoria = UploadedFile::fake()->create('archivo-clinico-no-auditar.pdf', 300, 'application/pdf');
+        $archivoAuditoria = UploadedFile::fake()->createWithContent('archivo-clinico-no-auditar.pdf', "%PDF-1.4\nCertificado ficticio de prueba\n%%EOF");
         $this->service->registrarCertificado(
             socio: $socio,
             fechaEmision: '2026-11-01',
@@ -498,7 +498,7 @@ class NucleoFuncionalCertificadosMedicosTest extends TestCase
     public function test_19_archivos_medicos_protegidos(): void
     {
         $socio = $this->crearSocio();
-        $archivo = UploadedFile::fake()->create('privado.pdf', 300, 'application/pdf');
+        $archivo = UploadedFile::fake()->createWithContent('privado.pdf', "%PDF-1.4\nCertificado ficticio de prueba\n%%EOF");
 
         $apto = $this->service->registrarCertificado(
             socio: $socio,

@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Asistencia;
+use App\Models\Socio;
 use App\Services\AccessActivityService;
 use App\Services\ControlAccesoService;
 use Illuminate\Support\Facades\Gate;
@@ -45,6 +46,11 @@ class ControlAcceso extends Component
 
     public $horarioAcceso = null;
 
+    /** Salida manual pendiente de confirmación (Recepción confirma antes de cerrar la permanencia). */
+    public ?int $salidaPorConfirmarId = null;
+
+    public ?string $salidaPorConfirmarSocio = null;
+
     public function mount()
     {
         Gate::authorize('controlar-acceso');
@@ -85,7 +91,7 @@ class ControlAcceso extends Component
             : [];
         $this->grupoSeleccionado = null;
         $this->grupoConfirmado = $resultado['autorizado'] ? $resultado['actividad']['grupo_id'] : null;
-        $this->pinConfirmado = $resultado['autorizado'] ? hash_hmac('sha256', $pin, config('app.key')) : null;
+        $this->pinConfirmado = $resultado['autorizado'] ? Socio::huellaCredencial($pin) : null;
     }
 
     public function confirmarIngreso(): void
@@ -101,7 +107,7 @@ class ControlAcceso extends Component
         }
 
         if ($this->grupoConfirmado === null || $this->pinConfirmado === null
-            || ! hash_equals($this->pinConfirmado, hash_hmac('sha256', $pin, config('app.key')))) {
+            || ! hash_equals($this->pinConfirmado, Socio::huellaCredencial($pin))) {
             $this->addError('identificador', 'Consultá este PIN antes de confirmar el ingreso.');
             $this->identificador = '';
 
@@ -121,10 +127,29 @@ class ControlAcceso extends Component
         $this->limpiarEvaluacion();
     }
 
-    public function registrarSalidaManual($asistenciaId)
+    /**
+     * Primer paso de la salida manual: pide confirmación mostrando a quién se le registra la salida.
+     */
+    public function registrarSalidaManual($asistenciaId): void
     {
         Gate::authorize('operar-acceso-manual');
-        $asistencia = Asistencia::findOrFail($asistenciaId);
+        $asistencia = Asistencia::with('socio:id,nombre,apellido')->findOrFail($asistenciaId);
+        $this->salidaPorConfirmarId = $asistencia->id;
+        $this->salidaPorConfirmarSocio = $asistencia->socio?->nombre_completo ?? 'el socio';
+    }
+
+    public function cancelarSalidaManual(): void
+    {
+        $this->salidaPorConfirmarId = null;
+        $this->salidaPorConfirmarSocio = null;
+    }
+
+    public function confirmarSalidaManual(): void
+    {
+        Gate::authorize('operar-acceso-manual');
+        abort_if($this->salidaPorConfirmarId === null, 422);
+        $asistencia = Asistencia::findOrFail($this->salidaPorConfirmarId);
+        $this->cancelarSalidaManual();
         $resultado = app(ControlAccesoService::class)->registrarSalida(
             $asistencia->socio,
             auth()->id(),

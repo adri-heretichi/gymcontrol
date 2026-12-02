@@ -24,7 +24,7 @@ class CrearDisciplina extends Component
 
     public function mount()
     {
-        if (! auth()->check() || auth()->user()->rol !== 'admin') {
+        if (! auth()->check() || ! auth()->user()->esDuena()) {
             abort(403, 'No tienes los permisos necesarios para acceder a esta sección.');
         }
     }
@@ -50,7 +50,7 @@ class CrearDisciplina extends Component
 
     public function guardar()
     {
-        if (! auth()->check() || auth()->user()->rol !== 'admin') {
+        if (! auth()->check() || ! auth()->user()->esDuena()) {
             abort(403, 'No tienes permisos para registrar disciplinas.');
         }
 

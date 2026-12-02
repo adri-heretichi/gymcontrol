@@ -187,7 +187,7 @@ class ApiRestTest extends TestCase
     {
         Storage::fake('local');
         $token = $this->admin->createToken('test_token')->plainTextToken;
-        $file = UploadedFile::fake()->create('certificado.pdf', 500, 'application/pdf');
+        $file = UploadedFile::fake()->createWithContent('certificado.pdf', "%PDF-1.4\nCertificado ficticio de prueba\n%%EOF");
 
         // Carga
         $response = $this->withHeader('Authorization', 'Bearer ' . $token)
@@ -247,7 +247,7 @@ class ApiRestTest extends TestCase
                 'socio_id' => $this->socio->id,
                 'fecha_emision' => now()->toDateString(),
                 'fecha_vencimiento' => now()->addYear()->toDateString(),
-                'archivo' => UploadedFile::fake()->create('medical.pdf', 100, 'application/pdf'),
+                'archivo' => UploadedFile::fake()->createWithContent('medical.pdf', "%PDF-1.4\nCertificado ficticio de prueba\n%%EOF"),
             ])
             ->assertForbidden();
         $this->assertSame($aptosAntes, AptoFisico::query()->count());

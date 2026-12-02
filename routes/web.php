@@ -19,6 +19,12 @@ Route::middleware(['auth'])->group(function () {
     // Perfil del operador
     Route::view('profile', 'profile')->name('profile');
 
+    // Sesión por inactividad: el navegador informa interacción real o el vencimiento del temporizador.
+    Route::post('sesion/actividad', [\App\Http\Controllers\SesionController::class, 'actividad'])
+        ->middleware('throttle:30,1')->name('sesion.actividad');
+    Route::post('sesion/inactividad', [\App\Http\Controllers\SesionController::class, 'inactividad'])
+        ->name('sesion.inactividad');
+
     // Registro de Socios (Accesible por Dueña y Recepcionista)
     Route::get('socios/crear', CrearSocio::class)->name('socios.create');
 

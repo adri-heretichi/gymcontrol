@@ -29,7 +29,7 @@ class EditarMembresia extends Component
      */
     public function mount(Membresia $membresia)
     {
-        if (! auth()->check() || auth()->user()->rol !== 'admin') {
+        if (! auth()->check() || ! auth()->user()->esDuena()) {
             abort(403, 'No tienes los permisos necesarios para acceder a esta sección.');
         }
 

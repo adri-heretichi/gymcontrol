@@ -74,9 +74,11 @@ class NucleoFuncionalBaseDatosTest extends TestCase
             'estado' => 'activo',
         ]);
 
+        // El PIN se guarda cifrado y se busca por su huella HMAC.
+        $this->assertDatabaseMissing('socios', ['id' => $socio->id, 'pin' => '123456']);
         $this->assertDatabaseHas('socios', [
             'id' => $socio->id,
-            'pin' => '123456',
+            'pin_hash' => Socio::huellaCredencial('123456'),
             'decision_medica' => 'pendiente',
             'estado_credencial' => 'sin_emitir',
         ]);

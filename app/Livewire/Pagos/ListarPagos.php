@@ -44,6 +44,11 @@ class ListarPagos extends Component
 
     public ?string $errorAnulacion = null;
 
+    /** El pago a anular tiene más de 30 días: se pide confirmación extra y motivo detallado. */
+    public bool $anulacionRequiereConfirmacionExtra = false;
+
+    public bool $confirmoAnulacionAntigua = false;
+
     protected $paginationTheme = 'tailwind';
 
     protected $queryString = [
@@ -76,10 +81,13 @@ class ListarPagos extends Component
 
     public function abrirModalAnular(int $pagoId): void
     {
-        $this->authorize('anular', Pago::findOrFail($pagoId));
+        $pago = Pago::findOrFail($pagoId);
+        $this->authorize('anular', $pago);
         $this->pagoAnularId = $pagoId;
         $this->motivoAnulacion = '';
         $this->errorAnulacion = null;
+        $this->confirmoAnulacionAntigua = false;
+        $this->anulacionRequiereConfirmacionExtra = app(PagoService::class)->requiereConfirmacionExtraParaAnular($pago);
         $this->modalAnular = true;
     }
 
@@ -89,26 +97,34 @@ class ListarPagos extends Component
         $this->pagoAnularId = null;
         $this->motivoAnulacion = '';
         $this->errorAnulacion = null;
+        $this->confirmoAnulacionAntigua = false;
+        $this->anulacionRequiereConfirmacionExtra = false;
     }
 
     public function confirmarAnulacion(): void
     {
-        $this->validate([
-            'motivoAnulacion' => 'required|string|min:10|max:500',
-        ], [
-            'motivoAnulacion.required' => 'El motivo de anulación es obligatorio.',
-            'motivoAnulacion.min' => 'El motivo debe tener al menos 10 caracteres.',
-        ]);
-
         $pago = Pago::findOrFail($this->pagoAnularId);
         $this->authorize('anular', $pago);
+        $service = app(PagoService::class);
+        $this->anulacionRequiereConfirmacionExtra = $service->requiereConfirmacionExtraParaAnular($pago);
+        $minimo = $this->anulacionRequiereConfirmacionExtra ? PagoService::MINIMO_MOTIVO_DETALLADO : 10;
+
+        $this->validate([
+            'motivoAnulacion' => "required|string|min:{$minimo}|max:500",
+            'confirmoAnulacionAntigua' => $this->anulacionRequiereConfirmacionExtra ? 'accepted' : 'boolean',
+        ], [
+            'motivoAnulacion.required' => 'El motivo de anulación es obligatorio.',
+            'motivoAnulacion.min' => $this->anulacionRequiereConfirmacionExtra
+                ? "Este pago tiene más de 30 días: detallá el motivo (al menos {$minimo} caracteres)."
+                : 'El motivo debe tener al menos 10 caracteres.',
+            'confirmoAnulacionAntigua.accepted' => 'Confirmá que querés anular un pago de más de 30 días.',
+        ]);
 
         try {
-            $service = app(PagoService::class);
-            $service->anularPago($pago, auth()->user(), $this->motivoAnulacion);
+            $service->anularPago($pago, auth()->user(), $this->motivoAnulacion, $this->confirmoAnulacionAntigua);
             session()->flash('message', "Pago #{$pago->id} anulado internamente.");
             $this->cerrarModalAnular();
-        } catch (\InvalidArgumentException $e) {
+        } catch (\InvalidArgumentException|\DomainException $e) {
             $this->errorAnulacion = $e->getMessage();
         }
     }
