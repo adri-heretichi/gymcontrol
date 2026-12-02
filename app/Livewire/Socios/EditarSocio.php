@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Socios;
 
+use App\Support\ReglasSocio;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Auditoria;
 use App\Models\Socio;
@@ -66,12 +67,12 @@ class EditarSocio extends Component
     protected function rules()
     {
         $rules = [
-            'nombre' => 'required|string|min:2|max:255',
-            'apellido' => 'required|string|min:2|max:255',
-            'dni' => 'required|digits_between:7,10|unique:socios,dni,'.$this->socio->id,
+            'nombre' => ReglasSocio::nombre(),
+            'apellido' => ReglasSocio::nombre(),
+            'dni' => [...ReglasSocio::dni(), 'unique:socios,dni,'.$this->socio->id],
             'sexo' => 'required|in:M,F',
             'correo' => 'nullable|email|unique:socios,correo,'.$this->socio->id.'|max:255',
-            'celular' => 'nullable|string|max:50',
+            'celular' => ReglasSocio::telefono(),
             'fecha_alta' => 'required|date',
             'foto' => 'nullable', // Preparado para futuras integraciones
         ];
@@ -91,7 +92,6 @@ class EditarSocio extends Component
         'nombre.required' => 'El nombre es obligatorio.',
         'apellido.required' => 'El apellido es obligatorio.',
         'dni.required' => 'El DNI es obligatorio.',
-        'dni.digits_between' => 'El DNI debe contener entre 7 y 10 números.',
         'dni.unique' => 'Este DNI ya se encuentra registrado por otro socio.',
         'sexo.required' => 'Debe seleccionar el sexo.',
         'correo.email' => 'El formato del correo electrónico es inválido.',
@@ -106,7 +106,8 @@ class EditarSocio extends Component
     public function actualizar()
     {
         // Ejecutamos las validaciones
-        $this->validate();
+        $this->normalizarDatosPersonales();
+        $this->validate($this->rules(), array_merge($this->messages, ReglasSocio::mensajes()));
 
         // 1. Verificación de seguridad de Roles en backend
         // Si no es administrador, forzamos que mantenga su valor original de BD
@@ -159,5 +160,16 @@ class EditarSocio extends Component
     {
         return view('livewire.socios.editar-socio')
             ->layout('layouts.app');
+    }
+
+    /**
+     * Saca espacios repetidos de nombre, apellido, DNI y teléfono antes de validar.
+     */
+    private function normalizarDatosPersonales(): void
+    {
+        $this->nombre = ReglasSocio::limpiarTexto($this->nombre);
+        $this->apellido = ReglasSocio::limpiarTexto($this->apellido);
+        $this->dni = ReglasSocio::limpiarTexto($this->dni);
+        $this->celular = ReglasSocio::limpiarTexto($this->celular) ?: null;
     }
 }

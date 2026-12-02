@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\ReglasSocio;
 use App\Http\Controllers\Controller;
 use App\Models\Auditoria;
 use App\Models\Socio;
@@ -15,7 +16,7 @@ class SocioApiController extends Controller
         $validated = $request->validate([
             'buscar' => ['sometimes', 'string', 'max:100'],
             'estado' => ['sometimes', 'in:activo,inactivo'],
-        ]);
+        ], ReglasSocio::mensajes());
 
         $socios = Socio::query()
             ->select([
@@ -58,13 +59,14 @@ class SocioApiController extends Controller
 
     public function store(Request $request)
     {
+        $this->normalizarDatosPersonales($request);
         $validated = $request->validate([
-            'nombre' => ['required', 'string', 'min:2', 'max:255'],
-            'apellido' => ['required', 'string', 'min:2', 'max:255'],
-            'dni' => ['required', 'digits_between:7,10', 'unique:socios,dni'],
+            'nombre' => ReglasSocio::nombre(),
+            'apellido' => ReglasSocio::nombre(),
+            'dni' => [...ReglasSocio::dni(), 'unique:socios,dni'],
             'sexo' => ['required', 'in:M,F'],
             'correo' => ['nullable', 'email', 'unique:socios,correo', 'max:255'],
-            'celular' => ['nullable', 'string', 'max:50'],
+            'celular' => ReglasSocio::telefono(),
             'membresia_id' => ['required', 'exists:membresias,id'],
             'fecha_alta' => ['required', 'date'],
             'fecha_vencimiento' => ['nullable', 'date', 'after_or_equal:fecha_alta'],
@@ -121,16 +123,17 @@ class SocioApiController extends Controller
             return response()->json(['success' => false, 'message' => 'Socio no encontrado.'], 404);
         }
 
+        $this->normalizarDatosPersonales($request);
         $validated = $request->validate([
-            'nombre' => ['sometimes', 'required', 'string', 'min:2', 'max:255'],
-            'apellido' => ['sometimes', 'required', 'string', 'min:2', 'max:255'],
-            'dni' => ['sometimes', 'required', 'digits_between:7,10', 'unique:socios,dni,'.$socio->id],
+            'nombre' => ['sometimes', ...ReglasSocio::nombre()],
+            'apellido' => ['sometimes', ...ReglasSocio::nombre()],
+            'dni' => ['sometimes', ...ReglasSocio::dni(), 'unique:socios,dni,'.$socio->id],
             'sexo' => ['sometimes', 'required', 'in:M,F'],
             'correo' => ['sometimes', 'nullable', 'email', 'unique:socios,correo,'.$socio->id, 'max:255'],
-            'celular' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'celular' => ['sometimes', ...ReglasSocio::telefono()],
             'membresia_id' => ['sometimes', 'required', 'exists:membresias,id'],
             'estado' => ['sometimes', 'required', 'in:activo,inactivo'],
-        ]);
+        ], ReglasSocio::mensajes());
 
         DB::transaction(function () use ($socio, $validated, $request) {
             $antes = $socio->only(array_keys($validated));
@@ -197,5 +200,14 @@ class SocioApiController extends Controller
                 'nombre' => $socio->membresia->nombre,
             ] : null,
         ];
+    }
+
+    private function normalizarDatosPersonales(Request $request): void
+    {
+        foreach (['nombre', 'apellido', 'dni', 'celular'] as $campo) {
+            if ($request->has($campo) && is_string($request->input($campo))) {
+                $request->merge([$campo => ReglasSocio::limpiarTexto($request->input($campo))]);
+            }
+        }
     }
 }

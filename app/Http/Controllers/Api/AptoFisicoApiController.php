@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Rules\ArchivoCertificadoMedico;
 use App\Http\Controllers\Controller;
 use App\Models\AptoFisico;
 use App\Models\Auditoria;
@@ -49,7 +50,7 @@ class AptoFisicoApiController extends Controller
             'socio_id' => ['required', 'integer', 'exists:socios,id'],
             'fecha_emision' => ['required', 'date'],
             'fecha_vencimiento' => ['required', 'date', 'after_or_equal:fecha_emision'],
-            'archivo' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:4096'],
+            'archivo' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:4096', new ArchivoCertificadoMedico],
         ]);
 
         $apto = $certificadoMedicoService->registrarCertificado(

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\AptosFisicos;
 
+use App\Rules\ArchivoCertificadoMedico;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\AptoFisico;
 use App\Models\Auditoria;
@@ -52,7 +53,7 @@ class EditarAptoFisico extends Component
             'fecha_emision' => 'required|date',
             'fecha_vencimiento' => 'required|date|after_or_equal:fecha_emision',
             'estado' => 'required|in:pendiente_revision,vigente,vencido,rechazado',
-            'archivo_cargado' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:4096', // Máx 4MB (opcional)
+            'archivo_cargado' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:4096', new ArchivoCertificadoMedico], // Máx 4MB (opcional)
         ];
     }
 
