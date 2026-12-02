@@ -261,7 +261,7 @@ class CredencialService
             if ($pin !== $socio->pin
                 && !$this->coincideFingerprintRevocado($pin, $socio->pin_revocado_hash)
                 && !$this->esSecuencial($pin)
-                && !Socio::query()->where('pin', $pin)->exists()) {
+                && !Socio::query()->where('pin_hash', Socio::huellaCredencial($pin))->exists()) {
                 return $pin;
             }
         }
@@ -338,7 +338,8 @@ class CredencialService
                 return $operacion();
             } catch (QueryException $exception) {
                 $mensaje = strtolower($exception->getMessage());
-                $esColisionDeCredencial = str_contains($mensaje, 'socios_pin_unique')
+                $esColisionDeCredencial = str_contains($mensaje, 'socios_pin_hash_unique')
+                    || str_contains($mensaje, 'socios_pin_unique')
                     || str_contains($mensaje, 'socios_qr_token_unique')
                     || str_contains($mensaje, 'socios.pin')
                     || str_contains($mensaje, 'socios.qr_token');

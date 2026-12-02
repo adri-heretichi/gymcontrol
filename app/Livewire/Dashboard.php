@@ -14,6 +14,7 @@ use App\Models\PagoDetalle;
 use App\Models\Socio;
 use App\Models\Solicitud;
 use App\Services\AccessActivityService;
+use App\Services\AlertasSeguridadService;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -234,7 +235,10 @@ class Dashboard extends Component
             $this->sociosRecientes = [];
         }
 
-        return view('livewire.dashboard', ['ultimosEventosAcceso' => app(AccessActivityService::class)->recent()])->layout('layouts.app');
+        return view('livewire.dashboard', [
+            'ultimosEventosAcceso' => app(AccessActivityService::class)->recent(),
+            'alertasSeguridad' => $this->esDuena ? app(AlertasSeguridadService::class)->paraPanel() : [],
+        ])->layout('layouts.app');
     }
 
     private function inscripcionesConCoberturaVigente(string $fecha): int

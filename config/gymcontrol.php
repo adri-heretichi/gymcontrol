@@ -39,4 +39,18 @@ return [
     'api_peticiones_por_minuto' => (int) env('GYM_API_PETICIONES_POR_MINUTO', 60),
 
     'api_token_horas' => (int) env('GYM_API_TOKEN_HORAS', 8),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Alertas de seguridad en el panel de la dueña
+    |--------------------------------------------------------------------------
+    */
+    'alertas' => [
+        'horas_visibles' => 24,
+        'ventana_minutos' => 10,
+        'fallos_misma_credencial' => 5,
+        'pins_distintos' => 8,
+        'terminal_qr_segundos' => 120,
+        'anulaciones_por_dia' => 3,
+    ],
 ];

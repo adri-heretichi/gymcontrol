@@ -167,8 +167,18 @@ class ControlAccesoService
      * Audita una consulta de credencial que no registra ingreso ni salida
      * (PIN consultado en Recepción o apertura del QR en el celular).
      */
-    public function auditarConsulta(array $resultado, string $canal, ?int $operadorId = null): void
+    public function auditarConsulta(array $resultado, string $canal, ?int $operadorId = null, ?string $identificador = null): void
     {
+        if ($identificador !== null) {
+            $metodo = $canal === 'qr_movil' ? self::METODO_QR : self::METODO_PIN;
+            app(MonitorCredencialesService::class)->registrarIntento(
+                $identificador,
+                $metodo,
+                MonitorCredencialesService::canal($metodo, $canal),
+                $resultado
+            );
+        }
+
         $socio = ($resultado['socio'] ?? null) instanceof Socio ? $resultado['socio'] : null;
         $actividad = $resultado['actividad'] ?? null;
         $prefijo = $canal === 'qr_movil' ? 'consulta_qr' : 'consulta_pin';
@@ -234,6 +244,26 @@ class ControlAccesoService
         ?Carbon $momento = null,
         ?string $origen = null,
         ?string $dispositivo = null
+    ): array {
+        $resultado = $this->procesarIngreso($identificador, $metodo, $grupoId, $operadorId, $momento, $origen, $dispositivo);
+        app(MonitorCredencialesService::class)->registrarIntento(
+            $identificador,
+            $metodo,
+            MonitorCredencialesService::canal($metodo, $origen),
+            $resultado
+        );
+
+        return $resultado;
+    }
+
+    private function procesarIngreso(
+        string $identificador,
+        string $metodo,
+        ?int $grupoId,
+        ?int $operadorId,
+        ?Carbon $momento,
+        ?string $origen,
+        ?string $dispositivo
     ): array {
         $momento = $this->momentoLocal($momento);
         $socioInicial = $this->resolverCredencial($identificador, $metodo);
@@ -317,11 +347,12 @@ class ControlAccesoService
         Socio $socio,
         ?int $operadorId = null,
         ?Carbon $momento = null,
-        string $metodoSalida = 'manual_operador'
+        string $metodoSalida = 'manual_operador',
+        bool $conCredencialRevocada = false
     ): array {
         $momento = $this->momentoLocal($momento);
 
-        return DB::transaction(function () use ($socio, $operadorId, $momento, $metodoSalida) {
+        return DB::transaction(function () use ($socio, $operadorId, $momento, $metodoSalida, $conCredencialRevocada) {
             $socioBloqueado = Socio::query()->lockForUpdate()->find($socio->id);
             if (! $socioBloqueado) {
                 $resultado = $this->denegar('socio_inexistente', 'No se encontró el socio.');
@@ -389,7 +420,15 @@ class ControlAccesoService
                 'asistencia' => $asistencia->fresh(),
                 'minutos_permanencia' => $minutos,
             ];
-            $this->auditarAcceso($resultado, 'salida', null, $operadorId, $socioBloqueado, $metodoSalida);
+            $this->auditarAcceso(
+                $resultado,
+                'salida',
+                null,
+                $operadorId,
+                $socioBloqueado,
+                $metodoSalida,
+                $conCredencialRevocada ? 'salida_con_credencial_revocada' : null
+            );
 
             return $resultado;
         }, 3);
@@ -407,12 +446,16 @@ class ControlAccesoService
         ?string $metodoSalida = null
     ): array {
         $socio = $this->resolverCredencial($identificador, $metodo);
+        $revocada = false;
 
         if (! $socio && in_array($metodo, [self::METODO_PIN, self::METODO_QR], true)) {
             $columna = $metodo === self::METODO_PIN ? 'pin_revocado_hash' : 'qr_token_revocado_hash';
             $hash = hash_hmac('sha256', $identificador, (string) config('app.key'));
             $socio = Socio::query()->where($columna, $hash)->first();
+            $revocada = $socio !== null;
         }
+
+        $canal = MonitorCredencialesService::canal($metodo, $metodoSalida);
 
         if (! $socio) {
             $resultado = $this->evaluarAcceso($identificador, $metodo, null, $momento);
@@ -427,16 +470,21 @@ class ControlAccesoService
                 null,
                 $metodoSalida ?? ($metodo === self::METODO_QR ? 'qr_movil' : 'pin_recepcion')
             );
+            app(MonitorCredencialesService::class)->registrarIntento($identificador, $metodo, $canal, $resultado);
 
             return $resultado;
         }
 
-        return $this->registrarSalida(
+        $resultado = $this->registrarSalida(
             $socio,
             $operadorId,
             $momento,
-            $metodoSalida ?? ($metodo === self::METODO_QR ? 'qr_movil' : 'pin_recepcion')
+            $metodoSalida ?? ($metodo === self::METODO_QR ? 'qr_movil' : 'pin_recepcion'),
+            $revocada
         );
+        app(MonitorCredencialesService::class)->registrarIntento($identificador, $metodo, $canal, $resultado);
+
+        return $resultado;
     }
 
     private function evaluarSocio(Socio $socio, string $metodo, ?int $grupoId, Carbon $momento): array
@@ -626,12 +674,11 @@ class ControlAccesoService
             return null;
         }
 
-        $columna = $metodo === self::METODO_PIN ? 'pin' : 'qr_token';
+        $consulta = $metodo === self::METODO_PIN
+            ? Socio::query()->where('pin_hash', Socio::huellaCredencial($identificador))
+            : Socio::query()->where('qr_token', $identificador);
 
-        return Socio::query()
-            ->where($columna, $identificador)
-            ->where('estado_credencial', 'activo')
-            ->first();
+        return $consulta->where('estado_credencial', 'activo')->first();
     }
 
     private function credencialActivaPerteneceAlSocio(Socio $socio, string $metodo): bool
@@ -809,7 +856,8 @@ class ControlAccesoService
         ?int $grupoId,
         ?int $operadorId,
         ?Socio $socio,
-        ?string $origen = null
+        ?string $origen = null,
+        ?string $accion = null
     ): void {
         $actividad = $resultado['actividad'] ?? null;
         $grupoId ??= is_array($actividad) && isset($actividad['grupo_id'])
@@ -818,7 +866,7 @@ class ControlAccesoService
 
         Auditoria::registrar(
             tipoEvento: 'acceso',
-            accion: $resultado['autorizado'] ? 'acceso_autorizado' : 'acceso_denegado',
+            accion: $accion ?? ($resultado['autorizado'] ? 'acceso_autorizado' : 'acceso_denegado'),
             entidad: $socio,
             datosAntes: null,
             datosDespues: [

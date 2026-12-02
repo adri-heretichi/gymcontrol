@@ -49,13 +49,36 @@ class Socio extends Model
     // Ocultar credenciales sensibles de serializaciones directas si se requiere
     protected $hidden = [
         'pin',
+        'pin_hash',
         'qr_token',
     ];
+
+    protected static function booted(): void
+    {
+        // El PIN se guarda cifrado; la huella HMAC permite buscarlo y garantiza que sea único.
+        static::saving(function (Socio $socio) {
+            if ($socio->isDirty('pin') || ($socio->pin !== null && $socio->pin_hash === null)) {
+                $socio->pin_hash = $socio->pin === null || $socio->pin === ''
+                    ? null
+                    : self::huellaCredencial((string) $socio->pin);
+            }
+        });
+    }
+
+    /**
+     * Huella HMAC-SHA256 de una credencial (PIN o QR). Es la misma que se usa para
+     * reconocer credenciales revocadas.
+     */
+    public static function huellaCredencial(string $credencial): string
+    {
+        return hash_hmac('sha256', $credencial, (string) config('app.key'));
+    }
 
     // Indica cómo deben transformarse ciertos campos al acceder a ellos
     protected $casts = [
         'fecha_alta' => 'date',
         'fecha_vencimiento' => 'date',
+        'pin' => 'encrypted',
         'credenciales_emitidas_at' => 'datetime',
         'credenciales_revocadas_at' => 'datetime',
         'decision_medica_at' => 'datetime',

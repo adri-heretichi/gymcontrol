@@ -9,6 +9,24 @@
             </p>
         </header>
 
+        @if($esDuena && count($alertasSeguridad))
+            <section id="alertas-seguridad" aria-label="Alertas de seguridad" class="rounded-2xl border border-rose-200 bg-rose-50 p-5 dark:border-rose-900 dark:bg-rose-950/30">
+                <h2 class="font-black text-rose-800 dark:text-rose-200">Alertas de seguridad</h2>
+                <p class="text-xs text-rose-700 dark:text-rose-300">Últimas 24 horas. No se muestran PIN ni tokens.</p>
+                <ul class="mt-3 space-y-2">
+                    @foreach($alertasSeguridad as $alerta)
+                        <li class="rounded-xl border border-rose-100 bg-white p-3 dark:border-rose-900 dark:bg-slate-900/60" data-alerta="{{ $alerta['tipo'] }}">
+                            <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                                <span class="font-bold text-slate-900 dark:text-white">{{ $alerta['titulo'] }}</span>
+                                <time class="text-xs text-slate-500">{{ $alerta['momento']->format('d/m H:i') }}</time>
+                            </div>
+                            <p class="mt-1 text-sm text-slate-700 dark:text-slate-200">{{ $alerta['detalle'] }}</p>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+
         @include('livewire.realtime.recent-access-events')
 
         @unless($esDuena)

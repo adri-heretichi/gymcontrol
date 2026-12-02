@@ -667,6 +667,38 @@ class NucleoFuncionalControlAccesoTest extends TestCase
 
         $this->assertNotNull($entrada['asistencia']->fresh()->hora_salida);
         $this->assertSame(1, Asistencia::where('socio_id', $this->socio->id)->count());
+
+        // La salida queda auditada como «salida con credencial revocada».
+        $salida = Auditoria::where('accion', 'salida_con_credencial_revocada')->firstOrFail();
+        $this->assertSame($this->socio->id, $salida->auditable_id);
+        $this->assertSame('salida', $salida->datos_despues['metodo']);
+        $this->assertSame('salida_registrada', $salida->datos_despues['resultado']);
+        $this->assertStringNotContainsString($tokenRevocado, Auditoria::all()->toJson());
+    }
+
+    public function test_misma_credencial_por_terminal_y_qr_casi_al_mismo_tiempo_genera_alerta(): void
+    {
+        $this->control->registrarIngreso($this->socio->pin, ControlAccesoService::METODO_PIN, $this->grupo->id, null, $this->momento);
+        Carbon::setTestNow($this->momento->copy()->addSeconds(40));
+        $this->post(route('terminal.scan.ingreso'), ['identificador' => $this->socio->qr_token, 'grupo_id' => $this->grupo->id]);
+
+        $alertas = app(\App\Services\MonitorCredencialesService::class)->alertas();
+        $this->assertSame(['terminal_y_qr'], array_column($alertas, 'tipo'));
+        $this->assertStringContainsString('40 segundos', $alertas[0]['detalle']);
+
+        Livewire::actingAs($this->duena)->test(\App\Livewire\Dashboard::class)
+            ->assertSee('Credencial usada por Terminal y QR casi al mismo tiempo');
+        Livewire::actingAs($this->recepcionista)->test(\App\Livewire\Dashboard::class)
+            ->assertDontSee('Alertas de seguridad');
+    }
+
+    public function test_terminal_y_qr_separados_por_mas_de_dos_minutos_no_alertan(): void
+    {
+        $this->control->registrarIngreso($this->socio->pin, ControlAccesoService::METODO_PIN, $this->grupo->id, null, $this->momento);
+        Carbon::setTestNow($this->momento->copy()->addMinutes(5));
+        $this->get(route('terminal.scan', $this->socio->qr_token));
+
+        $this->assertSame([], app(\App\Services\MonitorCredencialesService::class)->alertas());
     }
 
     public function test_qr_with_expired_payment_is_denied_without_creating_attendance(): void
