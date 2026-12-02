@@ -8,6 +8,7 @@ use App\Models\Grupo;
 use App\Models\Socio;
 use App\Services\InscripcionService;
 use DomainException;
+use Illuminate\Support\Facades\URL;
 use Livewire\Component;
 
 class CrearInscripcion extends Component
@@ -133,9 +134,10 @@ class CrearInscripcion extends Component
             $espera = app(InscripcionService::class)->registrarEnListaEspera(
                 Socio::findOrFail($this->socio_id), $grupo, auth()->user(), $this->observaciones
             );
-            session()->flash('message', 'Socio registrado en lista de espera. Posición #'.$espera->posicion.'. No ocupa una plaza; la incorporación requiere autorización de la dueña.');
-
-            return redirect()->route('inscripciones.index', ['tab' => 'espera']);
+            return redirect()->to(URL::signedRoute('inscripciones.index', [
+                'tab' => 'espera',
+                'espera_confirmada' => $espera->id,
+            ]));
         } catch (DomainException $e) {
             $this->addError('grupo_id', $e->getMessage());
         }

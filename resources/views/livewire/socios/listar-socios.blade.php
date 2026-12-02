@@ -49,163 +49,45 @@
                 </div>
             </div>
 
-            <!-- Tabla de Socios -->
-            <div class="table-container">
-                <table class="custom-table">
-                    <thead>
-                        <tr class="custom-table-head">
-                            <th class="custom-table-th">Socio</th>
-                            <th class="custom-table-th">DNI</th>
-                            <th class="custom-table-th">Inscripciones</th>
-                            <th class="custom-table-th">Estado administrativo</th>
-                            <th class="custom-table-th">Habilitación por inscripción</th>
-                            <th class="custom-table-th text-center">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                        @forelse ($socios as $socio)
-                            <tr wire:key="socio-{{ $socio->id }}" class="custom-table-row">
-                                <!-- Socio (Foto / Avatar + Nombre) -->
-                                <td class="custom-table-td">
-                                    <div class="flex items-center gap-3">
-                                        <div class="h-10 w-10 rounded-full flex items-center justify-center overflow-hidden shadow-inner flex-shrink-0">
-                                            @if($socio->foto)
-                                                <!-- Si existe foto real, se renderiza -->
-                                                <img src="{{ Storage::url($socio->foto) }}" alt="Foto de {{ $socio->nombre }}" class="h-full w-full object-cover">
-                                            @else
-                                                <!-- Generación defensiva de iniciales para el avatar temporal -->
-                                                @php
-                                                    $nombre = trim($socio->nombre ?? '');
-                                                    $apellido = trim($socio->apellido ?? '');
-                                                    $iniNombre = $nombre !== '' ? mb_substr($nombre, 0, 1) : '';
-                                                    $iniApellido = $apellido !== '' ? mb_substr($apellido, 0, 1) : '';
-                                                    $iniciales = mb_strtoupper($iniNombre . $iniApellido);
-                                                    if ($iniciales === '') {
-                                                        $iniciales = 'GYM';
-                                                    }
-                                                @endphp
-                                                <!-- Avatar circular sólido garantizado -->
-                                                <div class="h-full w-full flex items-center justify-center text-xs font-black bg-indigo-600 dark:bg-indigo-900 text-white uppercase tracking-wider">
-                                                    {{ $iniciales }}
-                                                </div>
-                                            @endif
-                                        </div>
-                                        <div>
-                                            <div class="font-bold text-slate-800 dark:text-white leading-tight">
-                                                {{ $socio->apellido }}, {{ $socio->nombre }}
-                                            </div>
-                                            @foreach($novedades[$socio->id] as $novedad)
-                                                <p class="mt-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300">{{ $novedad }}</p>
-                                            @endforeach
-                                            <div class="text-[10px] font-bold text-slate-400 dark:text-slate-400 mt-0.5">
-                                                Alta: {{ $socio->fecha_alta ? $socio->fecha_alta->format('d/m/Y') : 'N/A' }}
-                                            </div>
-                                        </div>
+            <ul class="divide-y divide-slate-200 dark:divide-slate-700">
+                @forelse($socios as $socio)
+                    <li wire:key="socio-{{ $socio->id }}" class="grid min-w-0 gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] sm:items-start sm:gap-4">
+                        <div class="min-w-0 break-words">
+                            <p class="font-bold text-slate-900 dark:text-white">{{ $socio->apellido }}, {{ $socio->nombre }}</p>
+                            @foreach($novedades[$socio->id] as $novedad)
+                                <p class="mt-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300">{{ $novedad }}</p>
+                            @endforeach
+                        </div>
+                        <p class="text-sm text-slate-700 dark:text-slate-300">DNI {{ $socio->dni }}</p>
+                        <div class="flex flex-wrap gap-1">
+                            <span class="{{ $socio->estado === 'activo' ? 'badge-success' : 'badge-danger' }}">
+                                {{ ucfirst($socio->estado) }}
+                            </span>
+                            @if($socio->estado === 'activo')
+                                <span class="badge-info whitespace-normal">{{ $estadosAcceso[$socio->id] }}</span>
+                            @endif
+                        </div>
+                        <div class="flex flex-wrap items-start gap-2">
+                            <a href="{{ route('socios.show', $socio) }}" wire:navigate class="btn-action-view">Ver ficha</a>
+                            @can('update', $socio)
+                                <details>
+                                    <summary class="cursor-pointer rounded px-2 py-1 text-sm font-semibold text-indigo-700 dark:text-indigo-300">Acciones</summary>
+                                    <div class="mt-1 grid gap-1">
+                                        <a href="{{ route('socios.edit', $socio) }}" wire:navigate class="btn-action-edit">Editar</a>
+                                        <button type="button" wire:click="alternarEstado({{ $socio->id }})"
+                                            wire:confirm="¿Confirmás el cambio de estado de este socio?"
+                                            class="{{ $socio->estado === 'activo' ? 'btn-action-danger' : 'btn-action-success' }}">
+                                            {{ $socio->estado === 'activo' ? 'Desactivar' : 'Activar' }}
+                                        </button>
                                     </div>
-                                </td>
-                                <!-- DNI -->
-                                <td class="custom-table-td text-slate-700 dark:text-slate-300">
-                                    {{ $socio->dni }}
-                                </td>
-                                <!-- Actividades vinculadas a inscripciones -->
-                                <td class="custom-table-td">
-                                    <span class="badge-info">{{ $socio->inscripciones_count }}</span>
-                                </td>
-                                <!-- Estado -->
-                                <td class="custom-table-td">
-                                    @if($socio->estado === 'activo')
-                                        <span class="badge-success">
-                                            Activo
-                                        </span>
-                                    @else
-                                        <span class="badge-danger">
-                                            Inactivo
-                                        </span>
-                                    @endif
-                                </td>
-                                <td class="custom-table-td">
-                                    @php($estadoAcceso = $estadosAcceso[$socio->id])
-                                    <span @class([
-                                        'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold',
-                                        'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-200' => $estadoAcceso['tipo'] === 'bloqueado',
-                                        'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' => $estadoAcceso['tipo'] === 'pendiente',
-                                        'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' => $estadoAcceso['tipo'] === 'completo',
-                                    ])>
-                                        {{ $estadoAcceso['etiqueta'] }}
-                                    </span>
-                                    <p class="mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-300">
-                                        {{ $estadoAcceso['detalle'] }}
-                                    </p>
-                                    @unless($esDuena)
-                                        @php($requisitos = collect($estadoAcceso['por_inscripcion']))
-                                        @if($requisitos->contains('estado', \App\Models\Inscripcion::ESTADO_PENDIENTE))
-                                            <p class="mt-1 text-xs text-slate-500">Inscripción pendiente de aprobación</p>
-                                        @endif
-                                        @if($requisitos->containsStrict('cobertura', false))
-                                            <p class="mt-1 text-xs text-slate-500">Pago o cobertura pendiente</p>
-                                        @endif
-                                        @if($requisitos->containsStrict('requisito_medico', false))
-                                            <p class="mt-1 text-xs text-slate-500">
-                                                {{ $socio->decision_medica === 'requerido' ? 'Certificado pendiente de validación' : 'Revisión médica pendiente' }}
-                                            </p>
-                                        @endif
-                                    @endunless
-                                    @unless($socio->tieneCredencialesActivas())
-                                        <p class="mt-1 text-xs text-slate-500">Sin credencial activa</p>
-                                    @endunless
-                                    <p class="mt-1 max-w-xs text-[11px] text-slate-400 dark:text-slate-400">
-                                        El ingreso efectivo también requiere credencial activa, grupo habilitado y horario correcto.
-                                    </p>
-                                </td>
-                                <!-- Acciones -->
-                                <td class="custom-table-td text-center flex justify-center gap-2">
-                                    <!-- Ver Detalles (Ruta socios.show) -->
-                                    <a href="{{ route('socios.show', $socio->id) }}" class="btn-action-view" wire:navigate>
-                                        Ver ficha
-                                    </a>
-                                    @if(auth()->check() && auth()->user()->esDuena())
-                                        <!-- Editar (Ruta socios.edit) -->
-                                        <a href="{{ route('socios.edit', $socio->id) }}" class="btn-action-edit" wire:navigate>
-                                            Editar
-                                        </a>
-                                    @endif
-                                    <!-- Activar/Desactivar con Baja Lógica (Solo Administradores) -->
-                                    @if(auth()->check() && auth()->user()->esDuena())
-                                        @if($socio->estado === 'activo')
-                                            <button 
-                                                wire:click="alternarEstado({{ $socio->id }})" 
-                                                wire:confirm="¿Estás seguro de que deseas DESACTIVAR al socio {{ $socio->nombre }} {{ $socio->apellido }}?"
-                                                class="btn-action-danger"
-                                            >
-                                                Desactivar
-                                            </button>
-                                        @else
-                                            <button 
-                                                wire:click="alternarEstado({{ $socio->id }})" 
-                                                wire:confirm="¿Estás seguro de que deseas ACTIVAR al socio {{ $socio->nombre }} {{ $socio->apellido }}?"
-                                                class="btn-action-success"
-                                            >
-                                                Activar
-                                            </button>
-                                        @endif
-                                    @endif
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="px-6 py-12 text-center text-slate-400 dark:text-slate-500 italic">
-                                    <div class="flex flex-col items-center justify-center">
-                                        <svg class="w-12 h-12 text-slate-300 dark:text-slate-700 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                        </svg>
-                                        <p class="text-xs font-semibold">No se encontraron socios que coincidan con la búsqueda.</p>
-                                    </div>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+                                </details>
+                            @endcan
+                        </div>
+                    </li>
+                @empty
+                    <li class="px-4 py-8 text-center text-slate-600 dark:text-slate-300">No se encontraron socios que coincidan con la búsqueda.</li>
+                @endforelse
+            </ul>
 
             <!-- Paginación -->
             <div class="mt-6">

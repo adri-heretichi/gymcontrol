@@ -97,7 +97,7 @@ class Dashboard extends Component
         $this->inscripcionesAprobadas = Inscripcion::query()
             ->where('estado', Inscripcion::ESTADO_APROBADA)
             ->count();
-        $this->sociosEnSala = Asistencia::query()->whereNull('hora_salida')->count();
+        $this->sociosEnSala = Asistencia::query()->abierta()->count();
         $this->asistenciasClasesHoy = AsistenciaClase::query()
             ->whereDate('fecha', $hoy)
             ->whereIn('estado', [AsistenciaClase::ESTADO_PUNTUAL, AsistenciaClase::ESTADO_TARDE])
@@ -188,7 +188,7 @@ class Dashboard extends Component
             ->get();
         $this->permanenciasAbiertas = Asistencia::query()
             ->with('socio:id,nombre,apellido')
-            ->whereNull('hora_salida')
+            ->abierta()
             ->latest('fecha')
             ->latest('hora_ingreso')
             ->limit(10)

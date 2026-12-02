@@ -4,9 +4,11 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Asistencia;
+use App\Models\Socio;
 use App\Services\AccessActivityService;
 use App\Services\ControlAccesoService;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -19,6 +21,12 @@ class ControlAcceso extends Component
     public string $identificador = '';
 
     public ?int $grupoSeleccionado = null;
+
+    #[Locked]
+    public ?int $grupoConfirmado = null;
+
+    #[Locked]
+    public ?string $pinConfirmado = null;
 
     public bool $puedeConfirmarIngreso = false;
 
@@ -55,7 +63,7 @@ class ControlAcceso extends Component
 
     public function consultar(): void
     {
-        Gate::authorize('controlar-acceso');
+        Gate::authorize('operar-acceso-manual');
 
         $this->resetErrorBag();
         $pin = trim($this->identificador);
@@ -67,13 +75,12 @@ class ControlAcceso extends Component
             return;
         }
 
-        $resultado = app(ControlAccesoService::class)->evaluarAcceso(
-            identificador: $pin,
-            metodo: ControlAccesoService::METODO_PIN,
-            grupoId: $this->grupoSeleccionado
+        $resultado = app(ControlAccesoService::class)->consultarPinRecepcion(
+            pin: $pin,
+            grupoId: $this->requiereSeleccionGrupo ? $this->grupoSeleccionado : null,
+            operadorId: auth()->id()
         );
         $this->identificador = '';
-        app(ControlAccesoService::class)->auditarConsulta($resultado, 'pin_recepcion', auth()->id(), $pin);
 
         $this->actualizarResultado($resultado);
         $this->puedeConfirmarIngreso = $resultado['autorizado'];
@@ -82,14 +89,14 @@ class ControlAcceso extends Component
         $this->opcionesActividad = $this->requiereSeleccionGrupo
             ? ($resultado['actividad']['opciones'] ?? [])
             : [];
-        if ($resultado['autorizado']) {
-            $this->grupoSeleccionado = $resultado['actividad']['grupo_id'] ?? $this->grupoSeleccionado;
-        }
+        $this->grupoSeleccionado = null;
+        $this->grupoConfirmado = $resultado['autorizado'] ? $resultado['actividad']['grupo_id'] : null;
+        $this->pinConfirmado = $resultado['autorizado'] ? Socio::huellaCredencial($pin) : null;
     }
 
     public function confirmarIngreso(): void
     {
-        Gate::authorize('controlar-acceso');
+        Gate::authorize('operar-acceso-manual');
 
         $pin = trim($this->identificador);
         if (! preg_match('/^\d{6}$/', $pin)) {
@@ -99,10 +106,18 @@ class ControlAcceso extends Component
             return;
         }
 
+        if ($this->grupoConfirmado === null || $this->pinConfirmado === null
+            || ! hash_equals($this->pinConfirmado, Socio::huellaCredencial($pin))) {
+            $this->addError('identificador', 'Consultá este PIN antes de confirmar el ingreso.');
+            $this->identificador = '';
+
+            return;
+        }
+
         $resultado = app(ControlAccesoService::class)->registrarIngreso(
             identificador: $pin,
             metodo: ControlAccesoService::METODO_PIN,
-            grupoId: $this->grupoSeleccionado,
+            grupoId: $this->grupoConfirmado,
             operadorId: auth()->id(),
             origen: 'pin_recepcion'
         );
@@ -117,7 +132,7 @@ class ControlAcceso extends Component
      */
     public function registrarSalidaManual($asistenciaId): void
     {
-        Gate::authorize('controlar-acceso');
+        Gate::authorize('operar-acceso-manual');
         $asistencia = Asistencia::with('socio:id,nombre,apellido')->findOrFail($asistenciaId);
         $this->salidaPorConfirmarId = $asistencia->id;
         $this->salidaPorConfirmarSocio = $asistencia->socio?->nombre_completo ?? 'el socio';
@@ -131,7 +146,7 @@ class ControlAcceso extends Component
 
     public function confirmarSalidaManual(): void
     {
-        Gate::authorize('controlar-acceso');
+        Gate::authorize('operar-acceso-manual');
         abort_if($this->salidaPorConfirmarId === null, 422);
         $asistencia = Asistencia::findOrFail($this->salidaPorConfirmarId);
         $this->cancelarSalidaManual();
@@ -185,5 +200,7 @@ class ControlAcceso extends Component
         $this->requiereSeleccionGrupo = false;
         $this->opcionesActividad = [];
         $this->grupoSeleccionado = null;
+        $this->grupoConfirmado = null;
+        $this->pinConfirmado = null;
     }
 }

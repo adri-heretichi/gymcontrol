@@ -26,7 +26,11 @@ Recepción no administra operadores ni resuelve solicitudes o decisiones médica
 
 Los grupos admiten hasta 15 inscripciones confirmadas y horarios configurables de lunes a viernes, dentro de los turnos 08:00–12:00 y 15:00–20:00. Un socio puede tener varias inscripciones sin superposición. Cada una conserva su importe, cobertura y vencimiento. Una cobertura futura o el pago de otra disciplina no habilitan el acceso. No se registran cobros sin confirmación del dinero recibido.
 
-La dueña decide individualmente si el certificado médico es requerido y, cuando corresponde, debe aprobarlo. Cuando se cumplen los requisitos, pulsa **Emitir credenciales** en la ficha. El PIN de seis dígitos y el QR se conservan al vencer o renovar la cuota. **Imprimir Tarjeta** abre el PDF con el QR activo. Las permanencias superiores a 24 horas requieren revisión; se permiten salidas válidas que cruzan medianoche y se excluyen las anomalías del promedio.
+La dueña decide individualmente si el certificado médico es requerido y, cuando corresponde, debe aprobarlo. Cuando se cumplen los requisitos, pulsa **Emitir credenciales** en la ficha. El PIN de seis dígitos y el QR se conservan al vencer o renovar la cuota. **Imprimir Tarjeta** abre el PDF con el QR activo.
+
+Cada grupo admite el ingreso físico desde cinco minutos antes del inicio hasta treinta minutos después, inclusive, con la hora de fin de la clase como límite excluyente. El margen de anticipación está en `ControlAccesoService::ANTICIPACION_INGRESO_MINUTOS`. La asistencia a clase conserva su registro y su tolerancia de puntualidad.
+
+A las 00:00 de Formosa, el programador cierra las permanencias abiertas de días anteriores y recupera las pendientes si estuvo detenido. El historial muestra el momento del cierre y el motivo «Cierre automático · salida no registrada». Las salidas reales registradas conservan su duración. La duración queda desconocida para los cierres automáticos.
 
 Recepción puede cobrar por transferencia acreditada, débito y crédito aprobados por el POS. Las operaciones electrónicas requieren su referencia. Si el socio paga en efectivo, Recepción consulta el importe y deriva el cobro a la administradora. Hasta que se registre el cobro, la cuota sigue pendiente. En **Pagos → Pagos y Coberturas** se pueden consultar el socio, la inscripción, el importe, la fecha, el medio, la referencia y el operador.
 
@@ -192,7 +196,7 @@ php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
 
 Conservar las referencias VITE_REVERB_* de `.env.example`. La clave pública, host, puerto y esquema del cliente deben coincidir con el servidor. Nunca exponer REVERB_APP_SECRET ni APP_KEY mediante VITE_*. Si cambia la configuración, reiniciar los procesos afectados y recompilar los recursos.
 
-Abrir cuatro terminales PowerShell ubicadas en esta instalación:
+Abrir cinco terminales PowerShell ubicadas en esta instalación:
 
 ```powershell
 # Terminal 1: aplicación
@@ -212,6 +216,11 @@ php artisan reverb:start --host=127.0.0.1 --port=8080
 ```powershell
 # Terminal 4: cola de notificaciones
 php artisan queue:work database --queue=realtime,default --tries=3
+```
+
+```powershell
+# Terminal 5: programador de cierres automáticos
+php artisan schedule:work
 ```
 
 Si un puerto está ocupado, elegir uno libre y ajustar las variables correspondientes. No cerrar procesos de otras instalaciones. Para probar recursos compilados, detener el servidor de Vite y ejecutar `npm.cmd run build`.

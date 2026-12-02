@@ -114,6 +114,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('gestionar-grupos', fn (User $user) => $user->esDuena());
         Gate::define('aprobar-inscripciones', fn (User $user) => $user->esDuena());
         Gate::define('gestionar-decision-medica', fn (User $user) => $user->esDuena());
+        Gate::define('operar-acceso-manual', fn (User $user) => $user->esRecepcionista());
         Gate::define('controlar-acceso', fn (User $user) => $user->esDuena() || $user->esRecepcionista());
         Gate::define('registrar-asistencia-clase', fn (User $user) => $user->esDuena() || $user->esRecepcionista());
         Gate::define('gestionar-asistencias', fn (User $user) => $user->esDuena());

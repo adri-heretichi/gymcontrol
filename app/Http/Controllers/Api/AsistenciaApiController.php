@@ -33,7 +33,7 @@ class AsistenciaApiController extends Controller
             ->select([
                 'id', 'socio_id', 'fecha', 'hora_ingreso', 'hora_salida',
                 'fecha_salida', 'tiempo_permanencia', 'metodo_acceso',
-                'metodo_salida', 'dispositivo_origen',
+                'metodo_salida', 'dispositivo_origen', 'cierre_automatico_at',
             ])
             ->with('socio:id,nombre,apellido,dni');
 
@@ -57,9 +57,9 @@ class AsistenciaApiController extends Controller
         if (isset($validated['estado'])) {
             $estado = $validated['estado'];
             if ($estado === 'en_sala') {
-                $query->whereNull('hora_salida');
+                $query->abierta();
             } else {
-                $query->whereNotNull('hora_salida');
+                $query->cerrada();
             }
         }
 
@@ -80,7 +80,7 @@ class AsistenciaApiController extends Controller
             ->select([
                 'id', 'socio_id', 'fecha', 'hora_ingreso', 'hora_salida',
                 'fecha_salida', 'tiempo_permanencia', 'metodo_acceso',
-                'metodo_salida', 'dispositivo_origen',
+                'metodo_salida', 'dispositivo_origen', 'cierre_automatico_at',
             ])
             ->with('socio:id,nombre,apellido,dni')
             ->find($id);
@@ -169,6 +169,8 @@ class AsistenciaApiController extends Controller
             'tiempo_permanencia' => $asistencia->tiempo_permanencia,
             'metodo_acceso' => $asistencia->metodo_acceso,
             'metodo_salida' => $asistencia->metodo_salida,
+            'cierre_automatico_at' => $asistencia->cierre_automatico_at?->toIso8601String(),
+            'motivo_cierre' => $asistencia->cierre_automatico_at ? Asistencia::MOTIVO_CIERRE_AUTOMATICO : null,
             'dispositivo_origen' => $asistencia->dispositivo_origen,
         ];
     }

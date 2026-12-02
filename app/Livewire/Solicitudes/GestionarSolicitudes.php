@@ -21,7 +21,7 @@ class GestionarSolicitudes extends Component
 {
     use SyncsGymState;
 
-    protected array $gymSyncResources = ['requests', 'members', 'groups'];
+    protected array $gymSyncResources = ['requests', 'operations', 'members', 'groups'];
 
     use WithPagination;
 
@@ -228,8 +228,9 @@ class GestionarSolicitudes extends Component
         if ($usuario->esRecepcionista()) {
             $movimientosRecepcion = Auditoria::query()
                 ->where('user_id', $usuario->id)
-                ->whereIn('tipo_evento', ['administrativo', 'acceso', 'asistencia', 'asistencia_fisica', 'asistencia_clase'])
+                ->whereIn('tipo_evento', Auditoria::TIPOS_OPERACIONES_RECEPCION)
                 ->latest('created_at')
+                ->latest('id')
                 ->limit(50)
                 ->get(['id', 'tipo_evento', 'accion', 'created_at']);
         }

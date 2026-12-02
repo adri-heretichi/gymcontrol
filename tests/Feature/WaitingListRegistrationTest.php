@@ -16,6 +16,7 @@ use App\Services\InscripcionService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -54,10 +55,13 @@ class WaitingListRegistrationTest extends TestCase
 
     public function test_reception_can_explicitly_register_new_member_in_full_group_without_enrollment(): void
     {
-        Livewire::actingAs($this->reception)->test(CrearInscripcion::class)->set('socio_id', $this->member->id)->set('disciplina_id', $this->group->disciplina_id)->set('grupo_id', $this->group->id)->assertSee('Registrar en lista de espera')->call('registrarEspera')->assertHasNoErrors()->assertRedirect(route('inscripciones.index', ['tab' => 'espera']));
+        $registration = Livewire::actingAs($this->reception)->test(CrearInscripcion::class)->set('socio_id', $this->member->id)->set('disciplina_id', $this->group->disciplina_id)->set('grupo_id', $this->group->id)->assertSee('Registrar en lista de espera')->call('registrarEspera')->assertHasNoErrors();
         $this->assertSame(1, Inscripcion::where('estado', 'aprobada')->count());
         $this->assertSame(0, Inscripcion::where('socio_id', $this->member->id)->count());
         $wait = ListaEspera::sole();
+        $confirmation = URL::signedRoute('inscripciones.index', ['tab' => 'espera', 'espera_confirmada' => $wait->id]);
+        $registration->assertRedirect($confirmation);
+        $this->actingAs($this->reception)->get($confirmation)->assertOk()->assertSee('Socio registrado en lista de espera. Posición #1');
         $this->assertSame($this->member->id, $wait->socio_id);
         $this->assertSame(1, $wait->posicion);
         $this->assertSame('esperando', $wait->estado);

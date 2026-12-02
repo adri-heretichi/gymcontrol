@@ -68,7 +68,7 @@ class NavegacionModulosFenixTest extends TestCase
         $this->actingAs($this->reception);
         $xpath = $this->xpath(Volt::test('layout.navigation')->html());
         foreach (['desktop', 'mobile'] as $menu) {
-            $this->assertSame(['Panel Administrativo', 'Socios', 'Membresías', 'Pagos', 'Control de Acceso'], $this->moduleLabels($xpath, $menu));
+            $this->assertSame(['Panel de Recepción', 'Socios', 'Membresías', 'Pagos', 'Control de Acceso'], $this->moduleLabels($xpath, $menu));
         }
         foreach (['operadores.index', 'auditoria.index', 'aptos-fisicos.index'] as $route) {
             $this->get(route($route))->assertForbidden();
@@ -101,7 +101,9 @@ class NavegacionModulosFenixTest extends TestCase
                 ->assertSee('Solicitudes pendientes e historial')
                 ->assertSee('id="solicitudes"', false);
             // Existing bookmarks keep their original route and permissions.
-            $this->get(route('solicitudes.index'))->assertOk()->assertSee('Panel Administrativo · Solicitudes');
+            $this->get(route('solicitudes.index'))->assertOk()->assertSee(
+                $user->esDuena() ? 'Panel Administrativo · Solicitudes' : 'Panel de Recepción · Mis solicitudes'
+            );
         }
     }
 

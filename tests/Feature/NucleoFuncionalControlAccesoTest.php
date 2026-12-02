@@ -368,7 +368,7 @@ class NucleoFuncionalControlAccesoTest extends TestCase
             $this->grupo->id,
             $this->momento->copy()->setTime(19, 0)
         );
-        $this->assertSame('fuera_de_horario', $fueraDeHora['codigo']);
+        $this->assertSame('clase_finalizada', $fueraDeHora['codigo']);
 
         $this->grupo->update(['estado' => 'inactivo']);
         $inactivo = $this->control->evaluarAcceso($this->socio->pin, 'pin', $this->grupo->id, $this->momento);
@@ -429,6 +429,114 @@ class NucleoFuncionalControlAccesoTest extends TestCase
         $this->assertCount(2, $resultado['actividad']['opciones']);
     }
 
+    public function test_entry_window_boundaries_in_terminal_mobile_qr_and_reception(): void
+    {
+        Http::fake();
+        $this->grupo->horarios()->update(['hora_inicio' => '15:00:00', 'hora_fin' => '16:00:00']);
+
+        foreach ([
+            '14:54:59' => 'Podés ingresar desde las 14:55.',
+            '14:55:00' => null,
+            '15:00:00' => null,
+            '15:30:00' => null,
+            '15:30:01' => 'Acceso denegado por tardanza. Consultá en Recepción por tu próximo turno',
+            '16:00:00' => 'La clase ya finalizó.',
+        ] as $hora => $motivo) {
+            Carbon::setTestNow($this->momento->copy()->setTimeFromTimeString($hora));
+            $terminal = Livewire::test(\App\Livewire\TerminalAcceso::class)
+                ->set('pin', $this->socio->pin)->call('procesar')
+                ->assertSet('estadoAcceso', $motivo === null ? 'exito' : 'error');
+            if ($motivo !== null) {
+                $terminal->assertSee($motivo);
+            }
+            $this->assertSame($motivo === null ? $hora : null, Asistencia::query()->abierta()->value('hora_ingreso'));
+            Asistencia::query()->delete();
+
+            $qr = $this->post(route('terminal.scan.ingreso'), ['identificador' => $this->socio->qr_token])
+                ->assertStatus($motivo === null ? 200 : 403);
+            if ($motivo !== null) {
+                $qr->assertSee($motivo);
+            }
+            $this->assertSame($motivo === null ? $hora : null, Asistencia::query()->abierta()->value('hora_ingreso'));
+            Asistencia::query()->delete();
+
+            $recepcion = Livewire::actingAs($this->recepcionista)->test(\App\Livewire\ControlAcceso::class)
+                ->set('identificador', $this->socio->pin)->call('consultar');
+            $this->assertDatabaseCount('asistencias', 0);
+            if ($motivo === null) {
+                $recepcion->assertSet('puedeConfirmarIngreso', true)
+                    ->set('identificador', $this->socio->pin)->call('confirmarIngreso')
+                    ->assertSet('estadoAcceso', 'exito');
+            } else {
+                $recepcion->assertSet('puedeConfirmarIngreso', false)->assertSee($motivo);
+            }
+            $this->assertSame($motivo === null ? $hora : null, Asistencia::query()->abierta()->value('hora_ingreso'));
+            Asistencia::query()->delete();
+        }
+
+        $this->assertDatabaseCount('asistencias_clases', 0);
+
+        Carbon::setTestNow($this->momento->copy()->setTime(15, 30));
+        $confirmacion = Livewire::actingAs($this->recepcionista)->test(\App\Livewire\ControlAcceso::class)
+            ->set('identificador', $this->socio->pin)->call('consultar')
+            ->assertSet('puedeConfirmarIngreso', true);
+        Carbon::setTestNow($this->momento->copy()->setTime(15, 30, 1));
+        $confirmacion->set('identificador', $this->socio->pin)->call('confirmarIngreso')
+            ->assertSet('estadoAcceso', 'error')->assertSee('Acceso denegado por tardanza');
+        $this->assertDatabaseCount('asistencias', 0);
+
+        $this->grupo->horarios()->update(['hora_fin' => '15:20:00']);
+        $consulta = $this->control->evaluarAcceso($this->socio->pin, 'pin', null, $this->momento->copy()->setTime(15, 20));
+        $this->assertSame('clase_finalizada', $consulta['codigo']);
+    }
+
+    public function test_reception_confirms_selected_group_and_evaluates_next_available_group(): void
+    {
+        $this->grupo->horarios()->update(['hora_inicio' => '15:00:00', 'hora_fin' => '16:00:00']);
+        $otro = $this->crearGrupo($this->crearDisciplina('Otro turno'), 'Otro turno');
+        $this->agregarHorario($otro, 'lunes', '15:30:00', '16:30:00');
+        $this->crearCobertura($this->crearInscripcion($this->socio, $otro));
+        Carbon::setTestNow($this->momento->copy()->setTime(15, 25));
+
+        $recepcion = Livewire::actingAs($this->recepcionista)->test(\App\Livewire\ControlAcceso::class)
+            ->set('identificador', $this->socio->pin)->call('consultar')
+            ->assertSet('requiereSeleccionGrupo', true);
+        $this->assertDatabaseCount('asistencias', 0);
+        $recepcion->set('grupoSeleccionado', $otro->id)
+            ->set('identificador', $this->socio->pin)->call('consultar')
+            ->assertSet('grupoConfirmado', $otro->id)
+            ->set('grupoSeleccionado', $this->grupo->id)
+            ->set('identificador', $this->socio->pin)->call('confirmarIngreso')
+            ->assertSet('estadoAcceso', 'exito');
+        $evento = Auditoria::where('accion', 'acceso_autorizado')->sole();
+        $this->assertSame($otro->id, $evento->datos_despues['grupo_id']);
+
+        Asistencia::query()->delete();
+        Http::fake();
+        Livewire::test(\App\Livewire\TerminalAcceso::class)
+            ->set('pin', $this->socio->pin)->call('procesar')
+            ->assertSee('Funcional tarde')->assertSee('Otro turno')
+            ->set('grupoSeleccionado', $otro->id)
+            ->set('pin', $this->socio->pin)->call('procesar')
+            ->assertSet('actividadAcceso.grupo_id', $otro->id)
+            ->assertSet('estadoAcceso', 'exito');
+
+        Asistencia::query()->delete();
+        $this->get(route('terminal.scan', $this->socio->qr_token))
+            ->assertForbidden()->assertSee('Funcional tarde')->assertSee('Otro turno');
+        $this->assertDatabaseCount('asistencias', 0);
+        $this->post(route('terminal.scan.ingreso'), [
+            'identificador' => $this->socio->qr_token,
+            'grupo_id' => $otro->id,
+        ])->assertOk()->assertSee('Otro turno');
+        $this->assertSame($otro->id, Auditoria::where('accion', 'acceso_autorizado')->latest('id')->firstOrFail()->datos_despues['grupo_id']);
+
+        Asistencia::query()->delete();
+        $alFinalizar = $this->control->evaluarAcceso($this->socio->qr_token, 'qr', null, $this->momento->copy()->setTime(16, 0));
+        $this->assertTrue($alFinalizar['autorizado']);
+        $this->assertSame($otro->id, $alFinalizar['actividad']['grupo_id']);
+    }
+
     public function test_duplicate_open_entry_is_denied_and_repeated_requests_create_one_entry(): void
     {
         $primera = $this->control->registrarIngreso($this->socio->pin, 'pin', $this->grupo->id, $this->recepcionista->id, $this->momento);
@@ -437,6 +545,60 @@ class NucleoFuncionalControlAccesoTest extends TestCase
         $this->assertTrue($primera['autorizado']);
         $this->assertSame('ingreso_duplicado', $segunda['codigo']);
         $this->assertSame(1, Asistencia::where('socio_id', $this->socio->id)->whereNull('hora_salida')->count());
+    }
+
+    public function test_midnight_closure_preserves_normal_exit_and_runs_only_once_per_stay(): void
+    {
+        $normal = $this->control->registrarIngreso($this->socio->pin, 'pin', $this->grupo->id, null, $this->momento)['asistencia'];
+        $salida = $this->control->registrarSalida($this->socio, $this->recepcionista->id, $this->momento->copy()->addMinutes(40));
+        $this->assertTrue($salida['autorizado']);
+        $this->assertSame('19:10:00', $normal->fresh()->hora_salida);
+        $this->assertSame(40, $normal->fresh()->tiempo_permanencia);
+
+        $pendiente = Asistencia::create([
+            'socio_id' => $this->socio->id,
+            'fecha' => $this->momento->toDateString(),
+            'hora_ingreso' => '19:30:00',
+        ]);
+        $medianoche = $this->momento->copy()->addDay()->startOfDay();
+        Asistencia::create(['socio_id' => $this->crearSocio()->id, 'fecha' => $medianoche->toDateString(), 'hora_ingreso' => '00:00:00']);
+        $retrasada = Asistencia::create([
+            'socio_id' => $this->crearSocio()->id,
+            'fecha' => $this->momento->copy()->subDays(2)->toDateString(),
+            'hora_ingreso' => '19:45:00',
+        ]);
+        $this->artisan('permanencias:cerrar-vencidas')->expectsOutput('Permanencias cerradas por el sistema: 1')->assertSuccessful();
+        $this->assertTrue($pendiente->fresh()->estaAbierta());
+        $this->assertNotNull($retrasada->fresh()->cierre_automatico_at);
+
+        Carbon::setTestNow($medianoche);
+        $paneles = collect([$this->duena, $this->recepcionista])->map(
+            fn (User $operador) => Livewire::actingAs($operador)->test(\App\Livewire\Dashboard::class)->assertSet('sociosEnSala', 2)
+        );
+        $this->artisan('permanencias:cerrar-vencidas')->expectsOutput('Permanencias cerradas por el sistema: 1')->assertSuccessful();
+        $this->artisan('permanencias:cerrar-vencidas')->expectsOutput('Permanencias cerradas por el sistema: 0')->assertSuccessful();
+
+        $cerrada = $pendiente->fresh();
+        $this->assertSame($medianoche->toIso8601String(), $cerrada->cierre_automatico_at->toIso8601String());
+        $this->assertNull($cerrada->hora_salida);
+        $this->assertNull($cerrada->fecha_salida);
+        $this->assertNull($cerrada->tiempo_permanencia);
+        $this->assertSame('Desconocida', $cerrada->permanencia_formateada);
+        $this->assertSame(40.0, (float) Asistencia::conPermanenciaVerificable()->avg('tiempo_permanencia'));
+        $this->assertNull($normal->fresh()->cierre_automatico_at);
+        $evento = Auditoria::where('accion', 'permanencia_cerrada_automaticamente')->where('auditable_id', $pendiente->id)->sole();
+        $this->assertNull($evento->user_id);
+        $this->assertSame('sistema', $evento->datos_despues['ejecutado_por']);
+        $this->assertSame(Asistencia::MOTIVO_CIERRE_AUTOMATICO, $evento->datos_despues['motivo']);
+
+        foreach ($paneles as $panel) {
+            $panel->call('syncGymState', ['access'])->assertSet('sociosEnSala', 1);
+        }
+        foreach ([$this->duena, $this->recepcionista] as $operador) {
+            Livewire::actingAs($operador)->test(\App\Livewire\Asistencias\ListarAsistencias::class)
+                ->assertSee(Asistencia::MOTIVO_CIERRE_AUTOMATICO)
+                ->assertSee('Desconocida');
+        }
     }
 
     public function test_access_evaluation_does_not_replace_credentials(): void
@@ -485,7 +647,8 @@ class NucleoFuncionalControlAccesoTest extends TestCase
 
     private function comprobarSalidaConRequisitosIncumplidos(bool $vencerCobertura): void
     {
-        $entrada = $this->control->registrarIngreso($this->socio->pin, 'pin', $this->grupo->id, null, $this->momento);
+        $inicio = $this->momento->copy()->setTime(18, 10);
+        $entrada = $this->control->registrarIngreso($this->socio->pin, 'pin', $this->grupo->id, null, $inicio);
         $this->assertTrue($entrada['autorizado']);
         $this->socio->update(['decision_medica' => 'requerido']);
         $this->assertSame(0, AptoFisico::where('socio_id', $this->socio->id)->count());
@@ -495,7 +658,7 @@ class NucleoFuncionalControlAccesoTest extends TestCase
                 'fecha_fin_cobertura' => '2026-11-08',
             ]);
         }
-        $momentoSalida = $this->momento->copy()->addMinutes(15);
+        $momentoSalida = $inicio->copy()->addMinutes(15);
         $salida = $this->control->registrarSalidaPorCredencial($this->socio->qr_token, 'qr', $this->recepcionista->id, $momentoSalida);
         $this->assertTrue($salida['autorizado']);
         $this->assertSame(15, $entrada['asistencia']->fresh()->tiempo_permanencia);
@@ -513,7 +676,8 @@ class NucleoFuncionalControlAccesoTest extends TestCase
 
     public function test_exit_with_expired_coverage_and_unapproved_certificate_allows_exit_but_not_reentry(): void
     {
-        $entrada = $this->control->registrarIngreso($this->socio->pin, 'pin', $this->grupo->id, null, $this->momento);
+        $inicio = $this->momento->copy()->setTime(18, 10);
+        $entrada = $this->control->registrarIngreso($this->socio->pin, 'pin', $this->grupo->id, null, $inicio);
         $this->assertTrue($entrada['autorizado']);
         $this->socio->update(['decision_medica' => 'requerido']);
         AptoFisico::create([
@@ -527,7 +691,7 @@ class NucleoFuncionalControlAccesoTest extends TestCase
             'fecha_inicio_cobertura' => '2026-10-01',
             'fecha_fin_cobertura' => '2026-11-08',
         ]);
-        $momento = $this->momento->copy()->addMinutes(15);
+        $momento = $inicio->copy()->addMinutes(15);
         $salida = $this->control->registrarSalidaPorCredencial($this->socio->pin, 'pin', $this->recepcionista->id, $momento);
         $this->assertTrue($salida['autorizado']);
         $this->assertSame(15, $entrada['asistencia']->fresh()->tiempo_permanencia);
@@ -788,7 +952,7 @@ class NucleoFuncionalControlAccesoTest extends TestCase
 
         Livewire::test(\App\Livewire\ControlAcceso::class)
             ->set('identificador', $this->socio->pin)
-            ->call('confirmarIngreso')
+            ->call('consultar')
             ->assertSee('Últimos eventos de acceso')
             ->assertSee('No habilitado. Consultar con la dueña.')
             ->assertDontSee('certificado médico')

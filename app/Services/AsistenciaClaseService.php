@@ -57,7 +57,7 @@ class AsistenciaClaseService
             $grupoActual = Grupo::query()->with(['disciplina', 'horarios'])
                 ->lockForUpdate()
                 ->find($grupo->id);
-            if (! $grupoActual || $grupoActual->estado !== 'activo' || $grupoActual->disciplina?->estado !== 'activa') {
+            if (! $grupoActual?->estaHabilitado()) {
                 return $this->denegar('grupo_inactivo', 'El grupo no está habilitado.', $socioBloqueado, $grupoActual, $operador);
             }
 
@@ -109,12 +109,12 @@ class AsistenciaClaseService
                 ? Asistencia::query()
                     ->whereKey($permanencia->id)
                     ->where('socio_id', $socioBloqueado->id)
-                    ->whereNull('hora_salida')
+                    ->abierta()
                     ->lockForUpdate()
                     ->first()
                 : Asistencia::query()
                     ->where('socio_id', $socioBloqueado->id)
-                    ->whereNull('hora_salida')
+                    ->abierta()
                     ->lockForUpdate()
                     ->first();
 
@@ -231,7 +231,7 @@ class AsistenciaClaseService
 
         return DB::transaction(function () use ($grupo, $fecha, $horaInicio, $duena, $ahora) {
             $grupoActual = Grupo::query()->with(['horarios', 'disciplina'])->lockForUpdate()->findOrFail($grupo->id);
-            if ($grupoActual->estado !== 'activo' || $grupoActual->disciplina?->estado !== 'activa') {
+            if (! $grupoActual->estaHabilitado()) {
                 throw ValidationException::withMessages(['grupo' => 'El grupo no está activo.']);
             }
 

@@ -83,31 +83,38 @@ class SeguridadAuditoriaConsultasDescargasTest extends TestCase
         $this->assertStringNotContainsString(str_repeat('f', 64), Auditoria::query()->get()->toJson());
     }
 
-    public function test_consultas_de_pin_de_recepcion_quedan_auditadas_aprobadas_o_no(): void
+    public function test_una_consulta_de_pin_rechazada_queda_como_acceso_denegado_una_sola_vez(): void
     {
-        Livewire::actingAs($this->recepcion)->test(ControlAcceso::class)
-            ->set('identificador', '482915')
-            ->call('consultar');
         Livewire::actingAs($this->recepcion)->test(ControlAcceso::class)
             ->set('identificador', '000111')
             ->call('consultar');
 
-        $consultas = Auditoria::query()->where('accion', 'like', 'consulta_pin_%')->orderBy('id')->get();
-        $this->assertCount(2, $consultas);
-        $this->assertSame($this->recepcion->id, $consultas[0]->user_id);
-        $this->assertSame($this->socio->id, $consultas[0]->auditable_id);
-        $this->assertFalse($consultas[0]->datos_despues['registra_ingreso']);
-        $this->assertSame('consulta_pin_rechazada', $consultas[1]->accion);
-        $this->assertStringNotContainsString('482915', Auditoria::query()->get()->toJson());
+        // Igual que en el PR #12: el rechazo se audita una vez, como acceso denegado.
+        $this->assertSame(1, Auditoria::query()->where('accion', 'acceso_denegado')->count());
+        $this->assertSame(0, Auditoria::query()->where('accion', 'like', 'consulta_pin_%')->count());
+        $this->assertSame($this->recepcion->id, Auditoria::query()->where('accion', 'acceso_denegado')->value('user_id'));
+        $this->assertStringNotContainsString('000111', Auditoria::query()->get()->toJson());
         $this->assertSame(0, Asistencia::query()->count());
     }
 
-    public function test_una_consulta_de_pin_aprobada_se_audita_como_aprobada(): void
+    public function test_una_consulta_de_pin_aprobada_se_audita_como_aprobada_sin_registrar_ingreso(): void
     {
-        $resultado = ['autorizado' => true, 'codigo' => 'autorizado', 'mensaje' => 'ok', 'socio' => $this->socio, 'actividad' => ['grupo_id' => 7], 'horario' => null];
-        app(\App\Services\ControlAccesoService::class)->auditarConsulta($resultado, 'pin_recepcion', $this->recepcion->id);
+        $aprobado = ['autorizado' => true, 'codigo' => 'autorizado', 'mensaje' => 'ok', 'socio' => $this->socio, 'actividad' => ['grupo_id' => 7], 'horario' => null];
+        $servicio = \Mockery::mock(\App\Services\ControlAccesoService::class, [
+            app(\App\Services\PagoService::class),
+            app(\App\Services\CertificadoMedicoService::class),
+        ])->makePartial();
+        $servicio->shouldReceive('evaluarAcceso')->andReturn($aprobado);
 
-        $this->assertDatabaseHas('auditorias', ['accion' => 'consulta_pin_aprobada', 'auditable_id' => $this->socio->id, 'user_id' => $this->recepcion->id]);
+        $servicio->consultarPinRecepcion('482915', null, $this->recepcion->id);
+
+        $consulta = Auditoria::query()->where('accion', 'consulta_pin_aprobada')->sole();
+        $this->assertSame($this->recepcion->id, $consulta->user_id);
+        $this->assertSame($this->socio->id, $consulta->auditable_id);
+        $this->assertFalse($consulta->datos_despues['registra_ingreso']);
+        $this->assertSame(0, Auditoria::query()->where('accion', 'acceso_denegado')->count());
+        $this->assertStringNotContainsString('482915', Auditoria::query()->get()->toJson());
+        $this->assertSame(0, Asistencia::query()->count());
     }
 
     public function test_abrir_el_qr_se_audita_como_consulta_sin_registrar_ingreso(): void

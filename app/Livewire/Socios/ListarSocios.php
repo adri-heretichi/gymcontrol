@@ -17,6 +17,13 @@ class ListarSocios extends Component
 {
     use SyncsGymState;
 
+    /** Etiquetas de habilitación que revelan la situación médica y solo ve la dueña. */
+    private const ETIQUETAS_MEDICAS = [
+        'Revisión pendiente',
+        'Pendiente de decisión médica',
+        'Documentación médica pendiente',
+    ];
+
     protected array $gymSyncResources = ['members', 'groups', 'payments', 'medical', 'access', 'requests', 'clock'];
 
     use WithPagination;
@@ -115,19 +122,24 @@ class ListarSocios extends Component
         $novedades = [];
         $habilitaciones = $socios->getCollection()->mapWithKeys(function (Socio $socio) use ($esDuena) {
             $estado = app(HabilitacionSocioService::class)->evaluar($socio);
-            if (! $esDuena) {
-                $estado['etiqueta'] = $estado['habilitado'] ? 'Habilitado' : 'No habilitado';
-                $estado['detalle'] = $estado['habilitado']
-                    ? 'Requisitos operativos completos.'
-                    : 'Consultar con la dueña para continuar.';
-                $estado['por_inscripcion'] = array_map(fn (array $inscripcion) => [
-                    'estado' => $inscripcion['estado_inscripcion'],
-                    'cobertura' => $inscripcion['cobertura_vigente'],
-                    'requisito_medico' => $inscripcion['requisito_medico_cumplido'],
-                ], $estado['por_inscripcion']);
+            $inscripciones = collect($estado['por_inscripcion']);
+            $habilitadas = $inscripciones->where('habilitado', true)->pluck('disciplina')->unique()->count();
+            $total = $inscripciones->pluck('disciplina')->unique()->count();
+            $etiqueta = match (true) {
+                $habilitadas > 0 && $habilitadas < $total => "$habilitadas de $total disciplinas habilitadas",
+                $estado['habilitado'] => 'Habilitado',
+                $inscripciones->contains('estado_cobertura', 'vencida') => 'Cuota vencida',
+                $inscripciones->containsStrict('cobertura_vigente', false) => 'Cobertura pendiente',
+                $inscripciones->containsStrict('requisito_medico_cumplido', false) => 'Revisión pendiente',
+                default => $estado['etiqueta'],
+            };
+
+            // Recepción no recibe detalles médicos: cualquier etiqueta vinculada al requisito médico se reemplaza.
+            if (! $esDuena && in_array($etiqueta, self::ETIQUETAS_MEDICAS, true)) {
+                $etiqueta = 'Consultar con la dueña';
             }
 
-            return [$socio->id => $estado];
+            return [$socio->id => $etiqueta];
         });
 
         foreach ($socios as $socio) {

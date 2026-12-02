@@ -63,7 +63,7 @@ class NucleoFuncionalAsistenciaClasesTest extends TestCase
             'estado' => 'activo',
         ]);
         $socio = $this->crearSocio($membresia, '123456', str_repeat('a', 64));
-        $disciplinaFuncional = Disciplina::create(['nombre' => 'Funcional', 'estado' => 'activa']);
+        $disciplinaFuncional = Disciplina::create(['nombre' => 'Funcional', 'estado' => 'activo']);
         $disciplinaKickboxing = Disciplina::create(['nombre' => 'Kickboxing', 'estado' => 'activa']);
         $this->funcional = $this->crearGrupo($disciplinaFuncional, 'Funcional lunes');
         $this->kickboxing = $this->crearGrupo($disciplinaKickboxing, 'Kickboxing lunes');
