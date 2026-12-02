@@ -6,7 +6,7 @@ use App\Models\Auditoria;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
+use App\Support\CacheCompartida;
 
 /**
  * Controla la vida de la sesión web de los operadores (Administración y Recepción):
@@ -81,12 +81,12 @@ class SesionOperadorService
      */
     public function registrarInteraccion(Request $request): void
     {
-        Cache::put($this->claveInteraccion($request), now()->getTimestamp(), $this->limiteSegundos() * 4);
+        CacheCompartida::store()->put($this->claveInteraccion($request), now()->getTimestamp(), $this->limiteSegundos() * 4);
     }
 
     public function ultimaInteraccion(Request $request): ?int
     {
-        $valor = Cache::get($this->claveInteraccion($request));
+        $valor = CacheCompartida::store()->get($this->claveInteraccion($request));
 
         return is_numeric($valor) ? (int) $valor : null;
     }
@@ -126,7 +126,7 @@ class SesionOperadorService
             ], fn ($valor) => $valor !== null), userId: $user->id);
         }
 
-        Cache::forget($this->claveInteraccion($request));
+        CacheCompartida::store()->forget($this->claveInteraccion($request));
         $request->attributes->set(self::ATRIBUTO_MOTIVO_CIERRE, $motivo);
         Auth::guard('web')->logout();
         $request->session()->invalidate();

@@ -3,9 +3,9 @@
 namespace App\Services;
 
 use App\Models\Auditoria;
+use App\Support\CacheCompartida;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
 
 /**
  * Registra los intentos de acceso prohibido (403) de operadores logueados.
@@ -23,7 +23,7 @@ class AuditoriaAccesoProhibido
         $componentes = self::componentesLivewire($request);
         $destino = $request->method().' '.$request->path().($componentes ? ' '.implode(',', $componentes) : '');
 
-        if (! Cache::add('gym:auditoria:403:'.$user->getKey().':'.sha1($destino), true, 60)) {
+        if (! CacheCompartida::store()->add('gym:auditoria:403:'.$user->getKey().':'.sha1($destino), true, 60)) {
             return;
         }
 

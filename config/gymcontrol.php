@@ -29,6 +29,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Caché compartida de los controles de seguridad
+    |--------------------------------------------------------------------------
+    |
+    | Store de caché que usan la última interacción real (cierre por
+    | inactividad en el servidor), el candado de referencias de pago y el
+    | agrupado de los 403 auditados. Tiene que conservar los datos entre
+    | peticiones, por eso no usa CACHE_STORE (que puede ser «array»).
+    |
+    | «file» sirve mientras la aplicación corre en un solo servidor (como en
+    | XAMPP). Si en el futuro se publica en un hosting con MÁS DE UN SERVIDOR,
+    | cambiarlo a «database» o «redis» para que todos compartan los mismos
+    | datos; si no, el cierre por inactividad y el candado de referencias
+    | quedan repartidos entre servidores.
+    |
+    */
+    'cache_store' => env('GYM_CACHE_STORE', 'file'),
+
+    /*
+    |--------------------------------------------------------------------------
     | API
     |--------------------------------------------------------------------------
     |

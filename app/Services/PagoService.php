@@ -8,10 +8,10 @@ use App\Models\Pago;
 use App\Models\PagoDetalle;
 use App\Models\Socio;
 use App\Models\User;
+use App\Support\CacheCompartida;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -223,7 +223,7 @@ class PagoService
         }
 
         // Serializa los cobros con el mismo número de operación para que dos cargas simultáneas no lo dupliquen.
-        return Cache::lock('gym:pago:referencia:'.sha1(self::normalizarReferencia($referencia)), 15)->block(10, $registrar);
+        return CacheCompartida::store()->lock('gym:pago:referencia:'.sha1(self::normalizarReferencia($referencia)), 15)->block(10, $registrar);
 
     }
 
