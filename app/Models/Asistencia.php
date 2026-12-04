@@ -74,7 +74,6 @@ class Asistencia extends Model
         'hora_ingreso',
         'hora_salida',
         'fecha_salida',
-        'tiempo_permanencia',
         'metodo_acceso',
         'dispositivo_origen',
         'operador_ingreso_id',

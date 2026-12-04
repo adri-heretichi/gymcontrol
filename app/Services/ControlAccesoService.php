@@ -108,13 +108,11 @@ class ControlAccesoService
                 'hora_ingreso' => $inicio->format('H:i:s'),
                 'fecha_salida' => $fin?->toDateString(),
                 'hora_salida' => $fin?->format('H:i:s'),
-                'tiempo_permanencia' => $fin
-                    ? (int) floor(($fin->getTimestamp() - $inicio->getTimestamp()) / 60)
-                    : null,
                 'operador_salida_id' => $fin ? $duena->id : null,
                 'metodo_salida' => $fin ? 'correccion_admin' : ($actual->cierre_automatico_at ? $actual->metodo_salida : null),
                 'cierre_automatico_at' => $fin ? null : $actual->cierre_automatico_at,
             ]);
+            $actual->refresh();
 
             Auditoria::registrar(
                 tipoEvento: 'asistencia_fisica',
@@ -135,7 +133,7 @@ class ControlAccesoService
                 userId: $duena->id
             );
 
-            return $actual->fresh();
+            return $actual;
         }, 3);
     }
 
@@ -433,8 +431,6 @@ class ControlAccesoService
 
                 return $resultado;
             }
-            $minutos = (int) floor(($momento->getTimestamp() - $fechaIngreso->getTimestamp()) / 60);
-
             if ($asistencia->requiereRevision($momento)) {
                 $resultado = $this->denegar(
                     'permanencia_requiere_revision',
@@ -449,10 +445,10 @@ class ControlAccesoService
             $asistencia->update([
                 'fecha_salida' => $momento->toDateString(),
                 'hora_salida' => $momento->format('H:i:s'),
-                'tiempo_permanencia' => $minutos,
                 'metodo_salida' => $metodoSalida,
                 'operador_salida_id' => $operadorId,
             ]);
+            $asistencia->refresh();
 
             $resultado = [
                 'autorizado' => true,
@@ -462,8 +458,8 @@ class ControlAccesoService
                 'actividad' => null,
                 'dia' => $this->diaSemana($momento),
                 'horario' => null,
-                'asistencia' => $asistencia->fresh(),
-                'minutos_permanencia' => $minutos,
+                'asistencia' => $asistencia,
+                'minutos_permanencia' => $asistencia->tiempo_permanencia,
             ];
             $this->auditarAcceso(
                 $resultado,
