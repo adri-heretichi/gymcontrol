@@ -391,7 +391,7 @@ class NucleoFuncionalBaseDatosTest extends TestCase
         ]);
 
         // 2. Asiste a la primera clase: Spinning (18:00)
-        $clase1 = AsistenciaClase::create([
+        $clase1 = AsistenciaClase::registrar([
             'asistencia_id' => $asistenciaFisica->id,
             'socio_id' => $socio->id,
             'grupo_id' => $grupo1->id,
@@ -402,7 +402,7 @@ class NucleoFuncionalBaseDatosTest extends TestCase
         ]);
 
         // 3. Asiste a la segunda clase: Stretching (19:00)
-        $clase2 = AsistenciaClase::create([
+        $clase2 = AsistenciaClase::registrar([
             'asistencia_id' => $asistenciaFisica->id,
             'socio_id' => $socio->id,
             'grupo_id' => $grupo2->id,

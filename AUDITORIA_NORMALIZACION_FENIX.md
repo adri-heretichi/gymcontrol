@@ -81,7 +81,7 @@ Queda pendiente contrastar las reglas lógicas con una copia histórica autoriza
 
 > La cuarta forma normal evita guardar en una misma relación dos listas independientes que dependan de un dato que no sea superclave. En GymControl cada grupo tiene sus horarios por un lado y sus inscripciones por otro. Así una inscripción nueva no obliga a repetir todos los horarios y un cambio de horario no repite a todos los socios. El análisis también mostró un caso distinto en asistencias de clase: cuando hay una permanencia, esta ya identifica al socio, pero una ausencia puede existir sin permanencia. Queda pendiente reforzar esa consistencia sin perder la identidad histórica de las ausencias, y comprobar las reglas condicionales con datos históricos autorizados.
 
-## Resultado de la revisión posterior
+## Resultado de integridad previo a la descomposición
 
 Se aplicaron dos migraciones en bases aisladas de MariaDB 10.11.16. Las evaluaciones de las demás tablas del inventario conservan el alcance de la auditoría inicial. Ninguna migración se ejecutó sobre la base habitual.
 
@@ -104,3 +104,21 @@ Para normalizar también la asistencia de clase sin perder identidad histórica 
 - Quedan pendientes un perfilado de datos históricos autorizados, un ensayo de escrituras concurrentes sobre padres e hijos en el motor de despliegue y la validación de la variante PostgreSQL. El cálculo usa las marcas locales de Formosa. Si aparecen datos de períodos con cambios de huso, se deben conciliar contra los valores históricos antes de convertirlos. No se certifica 4FN para todo el esquema.
 
 Para explicar el avance en la defensa: «Sacamos la duración duplicada y dejamos que la base calcule los minutos a partir de las marcas de ingreso y salida. Además, la base comprueba que la clase, la permanencia y la inscripción correspondan al mismo socio y grupo cuando hay vínculo. Las ausencias y el origen histórico de las solicitudes conservan su identidad. Esa consistencia prepara una futura descomposición, pero todavía quedan vínculos redundantes en las asistencias de clase».
+
+## Descomposición de asistencias de clase con horarios fijos
+
+La regla de esta versión es que una franja semanal de un grupo conserva su hora de fin. El determinante es `(grupo_id, dia_iso, hora_inicio)`. Los cambios de horario y el versionado de sesiones quedan fuera del alcance.
+
+| Relación | Clave y dependencias verificadas | Evaluación |
+|---|---|---|
+| `asistencias_clases` | PK `id`. `(socio_id,grupo_id,fecha,hora_inicio_programada)` identifica una marca cuando el inicio se conoce. La hora de fin heredada solo se retiene en la marca si no se conoce su inicio. La identidad se conserva sin los vínculos opcionales. | Las dependencias `asistencia_id → socio_id` e `inscripcion_id → socio_id,grupo_id` dejaron de estar dentro de esta tabla. La franja fija tampoco determina un fin dentro de la tabla. Compatible con 1FN, 2FN, 3FN, BCNF y 4FN respecto de las dependencias verificadas. |
+| `clase_franjas` | PK `id`; `(grupo_id,dia_iso,hora_inicio)` UNIQUE y obligatorio. Ambas claves determinan la hora de fin. | Compatible hasta 4FN. Se comparte la franja entre fechas del mismo día semanal. |
+| `clase_horarios` | PK y FK `clase_id`; FK `franja_id`. Una clase conoce como máximo un fin programado. | Compatible hasta 4FN para el vínculo. Si el fin legado es nulo, no se vincula la clase aunque otra marca de la misma franja tenga fin. |
+| `clase_permanencias` | PK y FK `clase_id`; FK `asistencia_id`. El inverso admite varias clases. | Compatible hasta 4FN. La permanencia determina al socio en su propia tabla. La base valida que coincida con la identidad de la marca. |
+| `clase_inscripciones` | PK y FK `clase_id`; FK `inscripcion_id`. | Compatible hasta 4FN. La inscripción determina socio y grupo en su propia tabla. La base valida ambos contra la identidad de la marca. |
+
+Cada relación nueva de vínculo tiene a lo sumo una fila por ID de clase. La vista `asistencias_clases_reconstruidas` usa uniones izquierdas para recuperar los vínculos y el fin programado. La ausencia de un vínculo no elimina ni duplica la marca. Borrar una permanencia o una inscripción elimina su fila de vínculo por FK y conserva el historial de clase. Los controles de escritura también protegen los cambios de identidad de los registros vinculados.
+
+En MariaDB 10.11.16 de XAMPP, una copia del esquema anterior con seis marcas reconstruyó **las seis filas y todas sus columnas**, sin duplicar IDs. Coincidieron el historial ordenado y los agregados por fecha, grupo y estado. La prueba incluyó una ausencia, dos clases de una permanencia, fin nulo con inicio conocido, fin conocido sin inicio y ambos horarios nulos. También pasaron el listado de Asistencias de Livewire con filtro de fechas y el borrado de ambos vínculos. Se ejecutó la reversión y reaplicación de la migración en la copia y se inicializó la demo desde una base vacía con los diez grupos. Desde esa base el servicio registró un presente de 15:00 a 16:00 y la vista recuperó tanto la permanencia como la inscripción.
+
+La conformidad se limita a las dependencias y relaciones anteriores. Hay una correspondencia entre la franja persistida para la asistencia y el catálogo operativo `grupo_horarios`. Su comparación con todos los datos históricos requiere una copia autorizada y comprobar el consumo de ambos catálogos. Si el mismo grupo, día semanal e inicio tiene fines históricos diferentes, la migración se detiene antes de modificar el esquema y muestra las claves conflictivas. Se comprobó ese bloqueo con 21:00 y 21:01 para una misma franja ficticia. La diferencia no se interpreta como un cambio de horario y los nulos se conservan. Tampoco se verificaron PostgreSQL ni escrituras concurrentes sobre los vínculos en el entorno de despliegue.
