@@ -25,13 +25,13 @@ class AsistenciaHistoryTest extends TestCase
     {
         $normal = Asistencia::create([
             'socio_id' => $this->socioJuan->id, 'fecha' => '2026-06-05',
-            'hora_ingreso' => '18:00:00', 'hora_salida' => '19:30:00', 'tiempo_permanencia' => 90,
-        ]);
+            'hora_ingreso' => '18:00:00', 'hora_salida' => '19:30:00',
+        ])->refresh();
         $anomala = Asistencia::create([
             'socio_id' => $this->socioJuan->id, 'fecha' => '2026-06-07',
             'hora_ingreso' => '15:00:00', 'hora_salida' => '10:02:27',
-            'fecha_salida' => '2026-11-13', 'tiempo_permanencia' => 228662,
-        ]);
+            'fecha_salida' => '2026-11-13',
+        ])->refresh();
         $antes = $anomala->fresh()->getAttributes();
         $this->actingAs($this->admin);
         Livewire::test(\App\Livewire\Socios\VerSocio::class, ['socio' => $this->socioJuan])

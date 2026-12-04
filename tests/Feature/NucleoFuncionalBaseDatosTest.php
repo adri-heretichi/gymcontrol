@@ -415,11 +415,10 @@ class NucleoFuncionalBaseDatosTest extends TestCase
         // 4. Salida física del gimnasio a las 20:00 (130 minutos totales)
         $asistenciaFisica->update([
             'hora_salida' => '20:00:00',
-            'tiempo_permanencia' => 130,
         ]);
 
         $this->assertCount(2, $asistenciaFisica->fresh()->asistenciasClases);
-        $this->assertEquals(130, $asistenciaFisica->tiempo_permanencia);
+        $this->assertEquals(130, $asistenciaFisica->refresh()->tiempo_permanencia);
         $this->assertEquals('pin_terminal', $asistenciaFisica->metodo_acceso);
         $this->assertEquals($grupo1->id, $clase1->grupo_id);
         $this->assertEquals($grupo2->id, $clase2->grupo_id);
