@@ -13,7 +13,7 @@ class MembresiaSeeder extends Seeder
     public function run(): void
     {
         // Membresía Pase Libre
-        Membresia::updateOrCreate(
+        Membresia::firstOrCreate(
             ['nombre' => 'Pase Libre Mensual'], // Condición de búsqueda
             [
                 'precio' => 15000.00,
@@ -23,7 +23,7 @@ class MembresiaSeeder extends Seeder
         );
 
         // Membresía Tres Veces por Semana
-        Membresia::updateOrCreate(
+        Membresia::firstOrCreate(
             ['nombre' => 'Pase 3 Veces por Semana'], // Condición de búsqueda
             [
                 'precio' => 10000.00,
@@ -33,7 +33,7 @@ class MembresiaSeeder extends Seeder
         );
 
         // Pase Diario
-        Membresia::updateOrCreate(
+        Membresia::firstOrCreate(
             ['nombre' => 'Pase Diario'], // Condición de búsqueda
             [
                 'precio' => 1500.00,

@@ -155,34 +155,75 @@ Verificar nuevamente la carpeta y base nuevas y ejecutar:
 php artisan db:seed --class=DatabaseSeeder
 ```
 
-El comportamiento original utiliza `updateOrCreate`: volver a ejecutar UserSeeder actualiza los nombres, roles y contraseñas de esos correos. Ejecutar DatabaseSeeder únicamente en una instalación nueva y aislada; no ejecutarlo sobre la base histórica `gymcontrol` ni sobre cuentas existentes que deban conservar sus contraseñas.
+El comportamiento original utiliza `updateOrCreate`: volver a ejecutar UserSeeder actualiza los nombres, roles y contraseñas de esos correos. Ejecutá UserSeeder únicamente en una instalación nueva sin cuentas.
 
-DatabaseSeeder ejecuta únicamente UserSeeder y DisciplinaSeeder. Una instalación nueva comienza con dos operadores, cuatro disciplinas y **cero socios, grupos, inscripciones, pagos, certificados, asistencias y credenciales de socios**. El catálogo es idempotente y no sobrescribe precios, descripciones o estados de disciplinas existentes, incluso si su precio está vacío.
+DatabaseSeeder carga las disciplinas y ejecuta UserSeeder únicamente si no existen cuentas. Una instalación nueva comienza con dos operadores, cuatro disciplinas y **cero socios, grupos, inscripciones, pagos, certificados, asistencias y credenciales de socios**. El catálogo es idempotente y no sobrescribe precios, descripciones o estados de disciplinas existentes, incluso si su precio está vacío.
 
 Los seeders históricos de socios, membresías y movimientos quedan fuera de la ejecución normal; no ejecutarlos sobre bases existentes. No se precargan los ocho grupos ficticios: sus grupos y horarios se configuran desde Membresías según lo autorizado por la dueña.
 
-### Práctica local de exposición Fénix
+### Práctica de exposición Fénix
 
-Actualizá tu copia a `develop` e iniciá MySQL desde el panel de XAMPP. Conservá el `DB_DATABASE` y las credenciales que ya tenés en tu `.env`. Confirmá que el entorno sea local, que la conexión MySQL apunte a `127.0.0.1`, `localhost` o `::1` y agregá la variable de habilitación:
+La instalación nueva empieza sin grupos. Prepará una base de demostración separada con una copia autorizada del catálogo, incluidos los grupos y sus horarios, o inicializá el catálogo ficticio de ensayo. La carga de socios elige grupos activos con dos plazas, disciplina activa con precio y el mismo turno de lunes a viernes. Informa los turnos sin cobertura y conserva el catálogo. El grupo de espera tiene cupo 15 y lista vacía. Los socios ya aprobados ocupan sus plazas y la carga completa las faltantes.
 
-```dotenv
-APP_ENV=local
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-GYMCONTROL_DEMO_SEED=SI_SOLO_DEMO
-```
-
-La carga requiere que las cuentas originales de la dueña y la recepcionista ya existan. Desde la carpeta del proyecto, ejecutá:
+En Windows, con `DB_DATABASE` apuntando a la base de demostración en tu configuración local:
 
 ```powershell
-php artisan config:clear
-php artisan migrate
+git switch develop
+git pull --ff-only origin develop
+$env:GYMCONTROL_DEMO_DATABASE = 'gymcontrol_demo'
+php artisan demo:inicializar
+```
+
+En una instalación nueva, configurá `DB_CONNECTION=mariadb`, la conexión a la base vacía y un `APP_KEY` propio y persistente. Definí `GYMCONTROL_DEMO_ADMIN_PASSWORD` y `GYMCONTROL_DEMO_RECEPTION_PASSWORD` con claves de demo distintas de al menos 12 caracteres. Las cuentas de la muestra usan los correos `admin@gymcontrol.com` y `recep@gymcontrol.com`. La inicialización de demo conserva las cuentas existentes.
+
+El comando espera la conexión, confirma el nombre real de la base, aplica las migraciones y carga cuentas, disciplinas, membresías, grupos, socios, inscripciones, coberturas y credenciales en ese orden. El catálogo ficticio prepara los turnos de una hora de 08:00 a 11:00 y de 15:00 a 20:00, de lunes a viernes. Incluye `Ensayo Fénix 20:00`, que termina a las 21:00. Si un horario ya está ocupado por otro grupo, el comando informa el conflicto y revierte la carga. Para una copia con un catálogo propio ya preparado, después de migrar se puede ejecutar únicamente `DemoFenixDefensaSeeder`.
+
+El valor de `GYMCONTROL_DEMO_DATABASE` debe coincidir con el nombre de la base que devuelve el servidor. Se admiten `gymcontrol_demo` y `gymcontrol_qa`, con sufijos opcionales separados por guiones bajos. Cambiá el valor del ejemplo para que coincida con tu copia aislada. El comando informa qué socios ficticios quedaron en cada grupo. Eduardo Roy empieza sin inscripción y S40 queda libre. La carga registra una marca al terminar y las ejecuciones siguientes conservan pagos, credenciales y avances. Revisá los horarios informados antes de fijar el día del ensayo.
+
+Si la copia contiene la tanda anterior, respaldá la base de demostración y ejecutá esta acción explícita antes de la carga nueva:
+
+```powershell
+php artisan db:seed --class=DemoFenixRetirarTandaAnteriorSeeder
 php artisan db:seed --class=DemoFenixDefensaSeeder
 ```
 
-La carga reutiliza las cuatro disciplinas de Fénix si ya existen y agrega 7 grupos, 39 socios, 38 inscripciones, 22 pagos, 3 certificados ficticios y 19 credenciales. Conserva los datos previos y las cuentas con sus contraseñas. HC queda con 15 de 15 plazas. S02 conserva su credencial con la cuota vencida, S06 tiene dos inscripciones con un solo pago, S08 queda listo para revocar y S40 queda disponible para el alta en vivo.
+El retiro exige que coincidan DNI y correo de la tanda anterior. Si solo coincide uno, revierte el retiro y pide revisar el conflicto. Conserva los grupos, horarios, cuentas y auditoría. Los registros dependientes de los socios retirados se eliminan por las relaciones de la base. Los archivos privados históricos quedan disponibles para el respaldo.
 
-Si un identificador reservado ya está ocupado, el comando muestra el conflicto y revierte la carga. Cuando la exposición ya se cargó, volver a ejecutar el comando conserva el estado de la práctica, incluidos los cambios hechos en vivo.
+### Demostración completa con Docker Compose
+
+Prepará un archivo privado `.env.demo-compose` con estos nombres de variables y valores propios. Conservá el mismo `APP_KEY` para volver a leer las credenciales cifradas y el mismo `DB_PASSWORD` mientras reutilices el volumen de MariaDB.
+
+```dotenv
+APP_KEY=
+DB_PASSWORD=
+REVERB_APP_SECRET=
+GYMCONTROL_DEMO_ADMIN_PASSWORD=
+GYMCONTROL_DEMO_RECEPTION_PASSWORD=
+```
+
+Para generar una clave de Laravel podés usar `php artisan key:generate --show`. Ejecutá desde el repositorio:
+
+```sh
+docker compose --env-file .env.demo-compose up --build -d
+docker compose --env-file .env.demo-compose logs init
+```
+
+La aplicación escucha en `http://127.0.0.1:8000`. Compose espera a MariaDB y ejecuta `demo:inicializar` en el servicio único `init`. Solo arranca los servicios de aplicación cuando `init` termina con código cero. Si falla una migración o la carga, el log de `init` muestra el error. La cola espera que Reverb acepte conexiones. MariaDB y los archivos privados se guardan en volúmenes con nombre. Para comprobar otra inicialización con los mismos datos, ejecutá `docker compose --env-file .env.demo-compose down` y luego el mismo comando `up`. Conservá los volúmenes.
+
+### Imagen Docker y futuro hosting
+
+Construí la imagen con `docker build -t gymcontrol-fenix .`. Si la URL pública de Reverb difiere de los valores por defecto, configurá los argumentos públicos `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT` y `VITE_REVERB_SCHEME` en el build. Inyectá los secretos y la conexión de la base solamente en tiempo de ejecución.
+
+Con MariaDB, configurá la conexión del proveedor mediante `DB_CONNECTION=mariadb`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD`. Ejecutá una sola tarea de despliegue con `SERVICE_ROLE=demo-init` y esperá que termine correctamente antes de iniciar los servicios. El rol ejecuta la misma secuencia que Compose y XAMPP. Para una instalación sin datos de demostración se mantiene disponible `SERVICE_ROLE=migrate`.
+
+En el entorno de la base de demostración, configurá `GYMCONTROL_DEMO_DATABASE` con su nombre exacto. Ejecutá desde la consola del servicio:
+
+```sh
+php artisan demo:inicializar
+```
+
+La demostración se carga por comando explícito. Usá la misma imagen para los roles `web`, `reverb`, `queue` y `schedule`. El worker escucha `realtime,default` por defecto y el rol `schedule` ejecuta `schedule:work` para el cierre automático. Ejecutá una sola instancia del programador por instalación.
+
 
 ## Iniciar Laravel, Vite, Reverb y el worker
 

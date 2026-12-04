@@ -55,7 +55,7 @@ RUN mkdir -p \
         storage/framework/views \
         storage/logs \
     && composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
-    && npm ci \
+    && npm ci --include=dev \
     && npm run build \
     && rm -rf node_modules \
     && chown -R www-data:www-data bootstrap/cache storage \

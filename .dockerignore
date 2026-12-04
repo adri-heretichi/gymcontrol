@@ -15,3 +15,9 @@ public/build
 .DS_Store
 tests
 .phpunit.result.cache
+*.tsv
+.fenix*
+storage/framework
+public/hot
+INFORME_VALIDACION_INTEGRAL_FENIX.md
+VALIDACION_FENIX_LOCAL.md
