@@ -17,7 +17,14 @@ new class extends Component
             'password' => ['required', 'string', 'current_password'],
         ]);
 
-        tap(Auth::user(), $logout(...))->delete();
+        $user = Auth::user();
+        if ($user->esDuena() && $user->estaActivo() && \App\Models\User::administradoresActivos($user->id) === 0) {
+            $this->addError('password', \App\Services\OperadorService::MENSAJE_ULTIMO_ADMIN);
+
+            return;
+        }
+
+        tap($user, $logout(...))->delete();
 
         $this->redirect('/', navigate: true);
     }

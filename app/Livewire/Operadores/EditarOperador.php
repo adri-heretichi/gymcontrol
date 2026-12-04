@@ -2,16 +2,30 @@
 
 namespace App\Livewire\Operadores;
 
+use App\Livewire\Concerns\SyncsGymState;
 use App\Models\User;
+use App\Services\OperadorService;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use Livewire\Component;
 
 class EditarOperador extends Component
 {
+    use SyncsGymState;
+
+    protected array $gymSyncResources = ['operators'];
+
+    protected bool $gymSyncOwnerOnly = true;
+
     public User $user;
+
     public $name = '';
+
     public $email = '';
+
     public $rol = '';
+
     public $password = ''; // Opcional para restablecer la contraseña
 
     /**
@@ -19,9 +33,7 @@ class EditarOperador extends Component
      */
     public function mount(User $user)
     {
-        if (!auth()->check() || auth()->user()->rol !== 'admin') {
-            abort(403, 'No tienes los permisos necesarios para acceder a esta sección.');
-        }
+        Gate::authorize('update', $user);
 
         $this->user = $user;
         $this->name = $user->name;
@@ -36,9 +48,9 @@ class EditarOperador extends Component
     {
         return [
             'name' => 'required|string|min:2|max:255',
-            'email' => 'required|email|max:255|unique:users,email,' . $this->user->id,
+            'email' => 'required|email|max:255|unique:users,email,'.$this->user->id,
             'rol' => 'required|in:admin,recepcionista',
-            'password' => 'nullable|string|min:8',
+            'password' => ['nullable', 'string', Password::defaults()],
         ];
     }
 
@@ -53,14 +65,15 @@ class EditarOperador extends Component
         'email.unique' => 'Este correo electrónico ya se encuentra registrado por otro operador.',
         'rol.required' => 'Debe seleccionar un rol de permisos.',
         'rol.in' => 'El rol seleccionado es inválido.',
-        'password.min' => 'La nueva contraseña debe tener al menos 8 caracteres.',
+        'password.min' => 'La nueva contraseña debe tener al menos 10 caracteres.',
     ];
 
     /**
      * Actualiza el operador.
      */
-    public function actualizar()
+    public function actualizar(OperadorService $operadores)
     {
+        Gate::authorize('administrar-operadores');
         $this->validate();
 
         $datos = [
@@ -74,9 +87,16 @@ class EditarOperador extends Component
             $datos['password'] = Hash::make($this->password);
         }
 
-        $this->user->update($datos);
+        $operador = $operadores->actualizar($this->user, $datos, auth()->user());
+
+        // Si la administradora se editó a sí misma, la sesión actual sigue abierta.
+        if ($operador->is(auth()->user())) {
+            app(\App\Services\SesionOperadorService::class)->sincronizarSesionActual(request(), $operador);
+            auth()->setUser($operador->fresh());
+        }
 
         session()->flash('message', 'Operador actualizado correctamente.');
+
         return redirect()->route('operadores.index');
     }
 

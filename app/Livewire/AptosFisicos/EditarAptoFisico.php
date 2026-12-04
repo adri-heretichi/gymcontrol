@@ -2,21 +2,33 @@
 
 namespace App\Livewire\AptosFisicos;
 
+use App\Rules\ArchivoCertificadoMedico;
+use App\Livewire\Concerns\SyncsGymState;
 use App\Models\AptoFisico;
-use Carbon\Carbon;
+use App\Models\Auditoria;
+use App\Services\CertificadoMedicoService;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithFileUploads;
-use Illuminate\Support\Facades\Storage;
 
 class EditarAptoFisico extends Component
 {
+    use SyncsGymState;
+
+    protected array $gymSyncResources = ['medical', 'members'];
+
+    protected bool $gymSyncOwnerOnly = true;
+
     use WithFileUploads;
 
     public AptoFisico $aptoFisico;
 
     public $fecha_emision = '';
+
     public $fecha_vencimiento = '';
+
     public $estado = '';
+
     public $archivo_cargado;
 
     /**
@@ -24,9 +36,7 @@ class EditarAptoFisico extends Component
      */
     public function mount(AptoFisico $aptoFisico)
     {
-        if (!auth()->check() || auth()->user()->rol !== 'admin') {
-            abort(403, 'No tienes los permisos necesarios para acceder a esta sección.');
-        }
+        $this->authorize('update', $aptoFisico);
 
         $this->aptoFisico = $aptoFisico;
         $this->fecha_emision = $aptoFisico->fecha_emision ? $aptoFisico->fecha_emision->format('Y-m-d') : '';
@@ -42,8 +52,8 @@ class EditarAptoFisico extends Component
         return [
             'fecha_emision' => 'required|date',
             'fecha_vencimiento' => 'required|date|after_or_equal:fecha_emision',
-            'estado' => 'required|in:vigente,vencido',
-            'archivo_cargado' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:4096', // Máx 4MB (opcional)
+            'estado' => 'required|in:pendiente_revision,vigente,vencido,rechazado',
+            'archivo_cargado' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:4096', new ArchivoCertificadoMedico], // Máx 4MB (opcional)
         ];
     }
 
@@ -68,7 +78,34 @@ class EditarAptoFisico extends Component
      */
     public function actualizar()
     {
+        $this->authorize('update', $this->aptoFisico);
         $this->validate();
+
+        if (
+            $this->estado === AptoFisico::ESTADO_VIGENTE
+            && (
+                $this->fecha_emision > today()->toDateString()
+                || $this->fecha_vencimiento < today()->toDateString()
+            )
+        ) {
+            $this->addError('estado', 'Solo se puede aprobar un certificado ya emitido y todavía vigente.');
+
+            return;
+        }
+
+        if ($this->archivo_cargado) {
+            app(CertificadoMedicoService::class)->presentarCertificado(
+                socio: $this->aptoFisico->socio,
+                fechaEmision: $this->fecha_emision,
+                fechaVencimiento: $this->fecha_vencimiento,
+                operador: auth()->user(),
+                archivo: $this->archivo_cargado
+            );
+
+            session()->flash('message', 'El nuevo certificado se registró y el documento histórico se conservó.');
+
+            return redirect()->route('socios.show', $this->aptoFisico->socio_id);
+        }
 
         $datos = [
             'fecha_emision' => $this->fecha_emision,
@@ -76,26 +113,42 @@ class EditarAptoFisico extends Component
             'estado' => $this->estado,
         ];
 
-        // Reemplazo opcional del archivo privado
-        if ($this->archivo_cargado) {
-            // 1. Borramos el archivo viejo si existe
-            if ($this->aptoFisico->archivo && Storage::disk('local')->exists($this->aptoFisico->archivo)) {
-                Storage::disk('local')->delete($this->aptoFisico->archivo);
-            }
+        $datosAntes = [
+            'fecha_emision' => $this->aptoFisico->fecha_emision?->toDateString(),
+            'fecha_vencimiento' => $this->aptoFisico->fecha_vencimiento?->toDateString(),
+            'estado' => $this->aptoFisico->estado,
+        ];
 
-            // 2. Guardamos el nuevo archivo en la misma ruta privada
-            $path = $this->archivo_cargado->store('secure/aptos_fisicos', 'local');
-            $datos['archivo'] = $path;
-        }
+        DB::transaction(function () use ($datos, $datosAntes) {
+            $this->aptoFisico->update($datos);
 
-        $this->aptoFisico->update($datos);
+            Auditoria::registrar(
+                tipoEvento: 'medico',
+                accion: match ([$datosAntes['estado'], $datos['estado']]) {
+                    ['pendiente_revision', 'vigente'] => 'certificado_medico_aprobado',
+                    ['pendiente_revision', 'rechazado'] => 'certificado_medico_rechazado',
+                    default => 'certificado_medico_actualizado',
+                },
+                entidad: $this->aptoFisico,
+                datosAntes: $datosAntes,
+                datosDespues: [
+                    'fecha_emision' => $this->fecha_emision,
+                    'fecha_vencimiento' => $this->fecha_vencimiento,
+                    'estado' => $this->estado,
+                ],
+                userId: auth()->id()
+            );
+        });
 
         session()->flash('message', 'Certificado médico actualizado correctamente.');
+
         return redirect()->route('socios.show', $this->aptoFisico->socio_id);
     }
 
     public function render()
     {
+        $this->authorize('update', $this->aptoFisico);
+
         return view('livewire.aptos-fisicos.editar-apto-fisico')
             ->layout('layouts.app');
     }

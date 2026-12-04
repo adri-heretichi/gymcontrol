@@ -9,6 +9,7 @@ use App\Models\AptoFisico;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class AptoFisicoPermissionsTest extends TestCase
@@ -61,23 +62,23 @@ class AptoFisicoPermissionsTest extends TestCase
             'fecha_vencimiento' => today()->addMonths(11),
             'estado' => 'vigente',
         ]);
+
+        Storage::disk('local')->put($this->aptoFisico->archivo, 'medical document');
     }
 
-    /**
-     * Test de que el Recepcionista puede ver y subir certificados, pero no editarlos.
-     */
+    /** Reception cannot access any medical record or document workflow. */
     public function test_recepcionista_permisos_apto_fisico(): void
     {
         $this->actingAs($this->recepcionista);
 
-        // Puede ver listado general
-        $this->get('/aptos-fisicos')->assertStatus(200);
+        $this->get('/aptos-fisicos')->assertForbidden();
+        $this->get('/socios/' . $this->socio->id . '/aptos-fisicos/crear')->assertForbidden();
+        $this->get('/aptos-fisicos/' . $this->aptoFisico->id . '/editar')->assertForbidden();
+        $this->get('/aptos-fisicos/' . $this->aptoFisico->id . '/descargar')->assertForbidden();
 
-        // Puede acceder al formulario de carga para un socio
-        $this->get('/socios/' . $this->socio->id . '/aptos-fisicos/crear')->assertStatus(200);
-
-        // NO puede acceder a la edición (retorna 403)
-        $this->get('/aptos-fisicos/' . $this->aptoFisico->id . '/editar')->assertStatus(403);
+        Livewire::test(\App\Livewire\AptosFisicos\ListarAptosFisicos::class)->assertStatus(403);
+        Livewire::test(\App\Livewire\AptosFisicos\CrearAptoFisico::class, ['socio' => $this->socio])->assertStatus(403);
+        Livewire::test(\App\Livewire\AptosFisicos\EditarAptoFisico::class, ['aptoFisico' => $this->aptoFisico])->assertStatus(403);
     }
 
     /**
@@ -91,5 +92,21 @@ class AptoFisicoPermissionsTest extends TestCase
         $this->get('/aptos-fisicos')->assertStatus(200);
         $this->get('/socios/' . $this->socio->id . '/aptos-fisicos/crear')->assertStatus(200);
         $this->get('/aptos-fisicos/' . $this->aptoFisico->id . '/editar')->assertStatus(200);
+        $this->get('/aptos-fisicos/' . $this->aptoFisico->id . '/descargar')->assertStatus(200);
+    }
+
+    public function test_recepcion_ficha_socio_no_expone_observaciones_ni_historial_medico(): void
+    {
+        $this->socio->update([
+            'decision_medica' => 'requerido',
+            'decision_medica_obs' => 'Observación clínica privada de prueba',
+        ]);
+
+        $this->actingAs($this->recepcionista)
+            ->get(route('socios.show', $this->socio))
+            ->assertOk()
+            ->assertDontSee('Observación clínica privada de prueba')
+            ->assertDontSee('Ver Certificado')
+            ->assertDontSee($this->aptoFisico->fecha_vencimiento->format('d/m/Y'));
     }
 }

@@ -1,33 +1,29 @@
-<div class="min-h-screen flex flex-col justify-between p-6 md:p-12 relative overflow-hidden bg-slate-950 text-slate-100"
-     x-data="{ refocus() { $refs.tokenInput.focus() } }"
+<div data-gym-sync="availability" class="min-h-screen flex flex-col justify-between p-6 md:p-12 relative overflow-hidden bg-slate-950 text-slate-100"
+     @click.self="refocus()"
+     x-data="{ refocus() { if ($refs.tokenInput) $refs.tokenInput.focus({ preventScroll: true }) } }"
      x-init="
          refocus();
-         document.body.addEventListener('click', () => refocus());
-         $watch('$wire.estadoAcceso', value => {
-             if (value) {
-                 setTimeout(() => {
-                     $wire.resetState();
-                     refocus();
-                 }, 3000);
-             }
-         });
+
      "
-     wire:poll.1s="checkExternalScan"
 >
+
+    @if($datosOperativosActualizados)
+        <p class="mb-3 rounded-lg border border-orange-300 bg-slate-900 p-3 text-sm text-orange-100" role="status">Los datos operativos cambiaron. El próximo intento se validará con la información actual.</p>
+    @endif
 
     {{-- Banner del clima cargado desde el navegador vía JavaScript --}}
     {{-- Se mantiene visible entre polls de Livewire usando @script --}}
     <div id="clima-banner" class="fixed top-0 left-0 right-0 z-50 hidden items-center justify-center gap-6 px-6 py-3"
-         style="background: linear-gradient(135deg, rgba(99,102,241,0.25) 0%, rgba(139,92,246,0.25) 100%);
+         style="background: linear-gradient(135deg, rgba(249,115,22,0.24) 0%, rgba(212,167,44,0.16) 100%);
                 border-bottom: 1px solid rgba(255,255,255,0.1);
                 backdrop-filter: blur(10px);">
         <span id="clima-icono" class="text-2xl"></span>
         <div class="flex items-center gap-4 text-sm font-bold text-white">
-            <span>🌡️ <span id="clima-temp" class="text-indigo-300"></span>°C</span>
+            <span>🌡️ <span id="clima-temp" class="text-orange-300"></span>°C</span>
             <span class="text-slate-600">|</span>
-            <span>💧 <span id="clima-humedad" class="text-indigo-300"></span>%</span>
+            <span>💧 <span id="clima-humedad" class="text-orange-300"></span>%</span>
             <span class="text-slate-600">|</span>
-            <span>💨 <span id="clima-viento" class="text-indigo-300"></span> km/h</span>
+            <span>💨 <span id="clima-viento" class="text-orange-300"></span> km/h</span>
             <span class="text-slate-600">|</span>
             <span id="clima-desc" class="text-slate-300 font-semibold"></span>
             <span class="text-slate-300 font-semibold">· Formosa</span>
@@ -35,24 +31,19 @@
     </div>
 
     <!-- Efectos luminosos de fondo -->
-    <div class="absolute -right-24 -top-24 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute -left-24 -bottom-24 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -right-24 -top-24 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -left-24 -bottom-24 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
     <!-- Encabezado de la Terminal -->
-    <div class="flex justify-between items-center z-10 mt-14">
-        <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 2v4M6 8h12M4 11v8a3 3 0 003 3h10a3 3 0 003-3v-8H4z" />
-                    <path d="M7 8V6a5 5 0 0110 0v2" />
-                </svg>
-            </div>
+    <div class="z-10 mt-14 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex min-w-0 items-center gap-3 sm:gap-5">
+            <img src="{{ asset('images/fenix/logo-oficial.jpg') }}" alt="Gimnasio Fénix" class="h-12 w-12 rounded-lg object-cover ring-1 ring-amber-400/50 sm:h-16 sm:w-16">
             <div>
-                <span class="block font-black text-xl tracking-tight bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">GYMCONTROL 24 HS</span>
-                <span class="block text-[9px] font-extrabold tracking-widest text-slate-500 uppercase">Terminal de Autogestión</span>
+                <span class="block text-lg font-black uppercase tracking-widest text-orange-300 sm:text-2xl">Fénix</span>
+                <span class="block text-[9px] font-extrabold uppercase tracking-widest text-slate-400 sm:text-xs">Terminal de acceso · GymControl</span>
             </div>
         </div>
-        
+
         <div class="text-slate-400 font-mono text-sm font-semibold bg-slate-900/80 px-4 py-2 rounded-2xl border border-slate-800">
             {{ now()->format('H:i') }}
         </div>
@@ -60,7 +51,7 @@
 
     <!-- Área de Contenido Principal -->
     <div class="flex-1 flex flex-col justify-center items-center max-w-4xl w-full mx-auto my-8 z-10">
-        
+
         @if($estadoAcceso === 'exito')
             <!-- PANEL VERDE: Ingreso Autorizado -->
             <div class="w-full bg-gradient-to-br from-emerald-500 to-teal-700 text-white rounded-3xl p-10 md:p-16 shadow-2xl relative overflow-hidden border border-emerald-400/30 text-center space-y-6 animate-[pulse_1.5s_infinite]">
@@ -72,14 +63,22 @@
                 </div>
                 <div>
                     <span class="text-xs font-black uppercase tracking-widest text-emerald-100/80">Ingreso Autorizado</span>
-                    <h2 class="text-4xl md:text-5xl font-black mt-2 tracking-tight">{{ $mensajeAcceso }}</h2>
+                    <h2 class="text-4xl md:text-5xl font-black mt-2 tracking-tight">{{ $socioInfo?->nombre }}</h2>
+                    <p class="text-lg text-emerald-100/90 mt-2 font-semibold">{{ $mensajeAcceso }}</p>
+                    @if($actividadAcceso && !empty($actividadAcceso['disciplina']))
+                        <p class="mt-2 text-base font-bold">{{ $actividadAcceso['disciplina'] }} — {{ $actividadAcceso['grupo'] }}</p>
+                    @endif
+                    @if($horarioAcceso)
+                        <p class="text-sm text-emerald-100">{{ ucfirst($horarioAcceso['dia']) }}, {{ $horarioAcceso['hora_inicio'] }}–{{ $horarioAcceso['hora_fin'] }}</p>
+                    @endif
                     <p class="text-lg text-emerald-100/90 mt-2 font-semibold">¡Que tengas un excelente entrenamiento!</p>
                 </div>
+                <button type="button" wire:click="resetState" class="rounded-xl border border-white/40 px-5 py-3 font-bold text-white">Siguiente socio</button>
             </div>
 
         @elseif($estadoAcceso === 'salida')
-            <!-- PANEL AZUL: Salida Registrada -->
-            <div class="w-full bg-gradient-to-br from-indigo-600 to-indigo-800 text-white rounded-3xl p-10 md:p-16 shadow-2xl relative overflow-hidden border border-indigo-500/30 text-center space-y-6">
+            <!-- PANEL NARANJA: Salida Registrada -->
+            <div class="w-full bg-gradient-to-br from-orange-600 to-orange-800 text-white rounded-3xl p-10 md:p-16 shadow-2xl relative overflow-hidden border border-orange-400/40 text-center space-y-6">
                 <div class="absolute -right-16 -bottom-16 w-64 h-64 bg-white/5 rounded-full blur-3xl pointer-events-none"></div>
                 <div class="w-24 h-24 bg-white/20 rounded-full flex items-center justify-center border-4 border-white/30 mx-auto">
                     <svg class="w-14 h-14 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
@@ -87,9 +86,9 @@
                     </svg>
                 </div>
                 <div>
-                    <span class="text-xs font-black uppercase tracking-widest text-indigo-100/80">Salida Registrada</span>
+                    <span class="text-xs font-black uppercase tracking-widest text-orange-100/90">Salida Registrada</span>
                     <h2 class="text-4xl md:text-5xl font-black mt-2 tracking-tight">¡Hasta luego, {{ $socioInfo?->nombre }}!</h2>
-                    <p class="text-lg text-indigo-100/90 mt-2 font-semibold">{{ $mensajeAcceso }}</p>
+                    <p class="text-lg text-orange-100/90 mt-2 font-semibold">{{ $mensajeAcceso }}</p>
                 </div>
             </div>
 
@@ -110,7 +109,39 @@
                     <div class="mt-4 p-4 bg-black/10 rounded-2xl border border-white/10 max-w-lg mx-auto">
                         <p class="text-base font-bold text-rose-100 leading-relaxed">{{ $motivoRechazo }}</p>
                     </div>
+                    @if($actividadAcceso && !empty($actividadAcceso['disciplina']))
+                        <p class="mt-4 text-sm font-bold text-white">
+                            Clase habilitada: {{ $actividadAcceso['disciplina'] }}{{ !empty($actividadAcceso['grupo']) ? ' — ' . $actividadAcceso['grupo'] : '' }}
+                        </p>
+                    @endif
+                    @if($horarioAcceso)
+                        <p class="text-sm text-rose-100">
+                            {{ ucfirst($horarioAcceso['dia']) }}, {{ $horarioAcceso['hora_inicio'] }}–{{ $horarioAcceso['hora_fin'] }}
+                        </p>
+                    @endif
+                    @if($opcionesActividad)
+                        <form wire:submit.prevent="procesar" class="mx-auto mt-5 max-w-md space-y-3 text-left">
+                            <label for="grupo-seleccionado" class="block text-sm font-bold text-white">Seleccioná el grupo y volvé a ingresar el PIN</label>
+                            <select id="grupo-seleccionado" wire:model="grupoSeleccionado" class="w-full rounded-xl border-slate-600 bg-slate-900 text-white">
+                                <option value="">Seleccionar grupo</option>
+                                @foreach($opcionesActividad as $opcion)
+                                    <option value="{{ $opcion['grupo_id'] }}">{{ $opcion['disciplina'] }} — {{ $opcion['grupo'] }}</option>
+                                @endforeach
+                            </select>
+                            <input type="password" wire:model="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" aria-label="PIN de seis números" class="w-full rounded-xl border-slate-600 bg-slate-900 text-center text-2xl font-black tracking-[0.3em] text-white">
+                            <div class="mx-auto grid max-w-sm grid-cols-3 gap-2" role="group" aria-label="Teclado numérico del PIN">
+                                @foreach(['1', '2', '3', '4', '5', '6', '7', '8', '9'] as $digit)
+                                    <button type="button" wire:click="appendDigit('{{ $digit }}')" class="rounded-xl border border-slate-700 bg-slate-900 py-2 text-lg font-black text-white">{{ $digit }}</button>
+                                @endforeach
+                                <button type="button" wire:click="removeLastDigit" class="rounded-xl border border-slate-700 bg-slate-900 py-2 text-xs font-bold text-slate-200">Borrar</button>
+                                <button type="button" wire:click="appendDigit('0')" class="rounded-xl border border-slate-700 bg-slate-900 py-2 text-lg font-black text-white">0</button>
+                                <button type="button" wire:click="clearPin" class="rounded-xl border border-slate-700 bg-slate-900 py-2 text-xs font-bold text-slate-200">Limpiar</button>
+                            </div>
+                            <button type="submit" wire:loading.attr="disabled" class="w-full rounded-xl bg-indigo-600 px-5 py-3 font-black text-white disabled:opacity-50">Registrar ingreso</button>
+                        </form>
+                    @endif
                 </div>
+                <button type="button" wire:click="resetState" class="rounded-xl border border-white/40 px-5 py-3 font-bold text-white">Nuevo intento</button>
             </div>
 
         @else
@@ -118,30 +149,86 @@
             <div class="w-full max-w-xl text-center space-y-8">
                 <div class="space-y-3">
                     <h1 class="text-4xl md:text-5xl font-black tracking-tight text-white leading-tight">
-                        Bienvenido a <span class="bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">GymControl</span>
+                        Bienvenido a <span class="bg-gradient-to-r from-orange-300 to-amber-400 bg-clip-text text-transparent">Gimnasio Fénix</span>
                     </h1>
                     <p class="text-slate-400 text-sm md:text-base font-semibold leading-relaxed">
-                        Ingresá tu Token PIN de acceso o escaneá el código QR generado desde tu celular para habilitar el ingreso o salida.
+                        Ingresá tu PIN de acceso. El ingreso y la salida son acciones separadas.
                     </p>
                 </div>
 
-                <!-- Input para Token/USB Reader -->
+                <!-- PIN para ingreso -->
                 <div class="bg-slate-900/60 p-8 rounded-3xl border border-slate-800 shadow-2xl relative">
-                    <div class="absolute inset-x-0 top-0 h-1 bg-indigo-500/50 shadow-[0_0_15px_#6366f1] animate-[pulse_2s_infinite]"></div>
+                    <div class="absolute inset-x-0 top-0 h-1 bg-orange-500/50 shadow-[0_0_15px_#f97316] animate-[pulse_2s_infinite]"></div>
 
                     <form wire:submit.prevent="procesar" class="space-y-4">
-                        <input 
-                            type="text" 
-                            id="token"
+                        <input
+                            type="password"
+                            id="pin"
                             x-ref="tokenInput"
-                            wire:model="token" 
-                            wire:keydown.enter.prevent="procesar"
-                            placeholder="Digitá tu token aquí..." 
+                            wire:model="pin"
+                            wire:loading.attr="disabled"
+                            inputmode="numeric"
+                            pattern="[0-9]{6}"
+                            maxlength="6"
+                            placeholder="Ingresá el PIN de seis dígitos..."
                             autocomplete="off"
-                            class="w-full text-center py-5 border-2 border-slate-800 bg-slate-950/80 rounded-2xl text-3xl font-black tracking-widest text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-inner"
+                            aria-label="PIN de seis números"
+                            class="w-full text-center py-5 border-2 border-slate-800 bg-slate-950/80 rounded-2xl text-3xl font-black tracking-widest text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-inner"
                         />
+                        @error('pin') <p class="text-sm font-bold text-rose-300">{{ $message }}</p> @enderror
+                        <div class="mx-auto grid max-w-sm grid-cols-3 gap-2" role="group" aria-label="Teclado numérico del PIN">
+                            @foreach(['1', '2', '3', '4', '5', '6', '7', '8', '9'] as $digit)
+                                <button type="button" wire:click="appendDigit('{{ $digit }}')" wire:loading.attr="disabled"
+                                        class="rounded-xl border border-slate-700 bg-slate-900 py-3 text-xl font-black text-white hover:bg-slate-800 disabled:opacity-50"
+                                        aria-label="Ingresar {{ $digit }}">{{ $digit }}</button>
+                            @endforeach
+                            <button type="button" wire:click="removeLastDigit" wire:loading.attr="disabled"
+                                    class="rounded-xl border border-slate-700 bg-slate-900 py-3 text-sm font-bold text-slate-200 hover:bg-slate-800"
+                                    aria-label="Borrar último dígito">Borrar</button>
+                            <button type="button" wire:click="appendDigit('0')" wire:loading.attr="disabled"
+                                    class="rounded-xl border border-slate-700 bg-slate-900 py-3 text-xl font-black text-white hover:bg-slate-800"
+                                    aria-label="Ingresar 0">0</button>
+                            <button type="button" wire:click="clearPin" wire:loading.attr="disabled"
+                                    class="rounded-xl border border-slate-700 bg-slate-900 py-3 text-sm font-bold text-slate-200 hover:bg-slate-800"
+                                    aria-label="Limpiar PIN">Limpiar</button>
+                        </div>
+                        <button type="submit" wire:loading.attr="disabled" class="w-full rounded-xl bg-indigo-600 px-6 py-3 font-black text-white disabled:opacity-50">
+                            <span wire:loading.remove wire:target="procesar">Registrar ingreso</span>
+                            <span wire:loading wire:target="procesar">Validando...</span>
+                        </button>
                     </form>
                 </div>
+
+                @if($estadoAcceso === 'exito' || $estadoAcceso === 'error')
+                    <div class="rounded-2xl border p-5 text-left {{ $estadoAcceso === 'exito' ? 'border-emerald-500/40 bg-emerald-950/70' : 'border-rose-500/40 bg-rose-950/70' }}" role="status" aria-live="polite">
+                        <h2 class="text-xl font-black text-white">
+                            {{ $estadoAcceso === 'exito' ? 'Ingreso autorizado' : 'Acceso denegado' }}
+                        </h2>
+                        @if($socioInfo)
+                            <p class="mt-1 text-lg font-bold text-white">{{ $socioInfo->nombre }} {{ $socioInfo->apellido }}</p>
+                        @endif
+                        <p class="mt-2 text-sm text-slate-100">{{ $mensajeAcceso }}</p>
+                        @if($actividadAcceso && !empty($actividadAcceso['disciplina']))
+                            <p class="mt-2 text-sm font-semibold text-slate-200">
+                                {{ $actividadAcceso['disciplina'] }}{{ !empty($actividadAcceso['grupo']) ? ' — ' . $actividadAcceso['grupo'] : '' }}
+                            </p>
+                        @endif
+                        @if($horarioAcceso)
+                            <p class="text-sm text-slate-200">
+                                {{ ucfirst($horarioAcceso['dia']) }}, {{ $horarioAcceso['hora_inicio'] }}–{{ $horarioAcceso['hora_fin'] }}
+                            </p>
+                        @endif
+                        @if($opcionesActividad)
+                            <label for="grupo-seleccionado" class="mt-4 block text-sm font-bold text-white">Hay más de una actividad con ingreso disponible. Seleccioná el grupo y volvé a ingresar el PIN.</label>
+                            <select id="grupo-seleccionado" wire:model="grupoSeleccionado" class="mt-2 w-full rounded-xl border-slate-600 bg-slate-900 text-white">
+                                <option value="">Seleccionar grupo</option>
+                                @foreach($opcionesActividad as $opcion)
+                                    <option value="{{ $opcion['grupo_id'] }}">{{ $opcion['disciplina'] }} — {{ $opcion['grupo'] }}</option>
+                                @endforeach
+                            </select>
+                        @endif
+                    </div>
+                @endif
 
                 <div class="flex flex-col items-center gap-2">
                     <div class="flex items-center gap-2 px-4 py-2 bg-slate-900/40 rounded-full border border-slate-800/80">
@@ -153,10 +240,9 @@
         @endif
 
     </div>
-
     <!-- Pie de página de la terminal -->
     <div class="text-center z-10 text-[9px] font-extrabold tracking-widest text-slate-600 uppercase border-t border-slate-900 pt-6">
-        &copy; {{ date('Y') }} GymControl 24hs. Todos los derechos reservados.
+        &copy; {{ date('Y') }} Gimnasio Fénix · Sistema GymControl
     </div>
 
 </div>

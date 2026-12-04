@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Auditoria;
 use App\Models\Socio;
 use App\Models\Asistencia;
 use App\Models\Pago;
@@ -31,6 +32,7 @@ class ReporteController extends Controller
         ]);
 
         $pdf = Pdf::loadView('reportes.ficha-socio', compact('socio'));
+        Auditoria::registrar('descarga', 'ficha_pdf_descargada', $socio);
         
         return $pdf->stream("ficha_socio_{$socio->dni}.pdf");
     }
@@ -78,9 +80,9 @@ class ReporteController extends Controller
         if ($request->filled('estado')) {
             $estado = $request->input('estado');
             if ($estado === 'en_sala') {
-                $query->whereNull('hora_salida');
+                $query->abierta();
             } elseif ($estado === 'finalizados') {
-                $query->whereNotNull('hora_salida');
+                $query->cerrada();
             }
         }
 
@@ -95,6 +97,13 @@ class ReporteController extends Controller
             'filtros' => $request->only(['buscar', 'estado'])
         ]);
 
+        Auditoria::registrar('descarga', 'reporte_asistencias_descargado', datosDespues: [
+            'fecha_desde' => $fechaDesde->toDateString(),
+            'fecha_hasta' => $fechaHasta->toDateString(),
+            'filtros' => $request->only(['buscar', 'estado']),
+            'registros' => $asistencias->count(),
+        ]);
+
         return $pdf->stream('reporte_asistencias.pdf');
     }
 
@@ -104,7 +113,7 @@ class ReporteController extends Controller
     public function pagos(Request $request)
     {
         // Defensa de seguridad de rol (adicional al middleware)
-        if (auth()->user()->rol !== 'admin') {
+        if (! auth()->user()->esDuena()) {
             abort(403, 'Acceso denegado a reportes financieros.');
         }
 
@@ -166,6 +175,13 @@ class ReporteController extends Controller
             'filtros' => $request->only(['buscar', 'metodo_pago'])
         ]);
 
+        Auditoria::registrar('descarga', 'reporte_pagos_descargado', datosDespues: [
+            'fecha_desde' => $fechaDesde->toDateString(),
+            'fecha_hasta' => $fechaHasta->toDateString(),
+            'filtros' => $request->only(['buscar', 'metodo_pago']),
+            'registros' => $pagos->count(),
+        ]);
+
         return $pdf->stream('reporte_pagos.pdf');
     }
 
@@ -175,24 +191,21 @@ class ReporteController extends Controller
      */
     public function tarjeta(Socio $socio)
     {
-        $qrPath = storage_path('app/private/qrs/qr_' . $socio->id . '.svg');
-
-        // Regenerar el QR si por algún motivo no existe en el disco
-        if (!file_exists($qrPath)) {
-            $qrDir = storage_path('app/private/qrs');
-            if (!file_exists($qrDir)) {
-                mkdir($qrDir, 0755, true);
-            }
-            \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')
+        $svgData = null;
+        $logoData = 'data:image/jpeg;base64,' . base64_encode(
+            file_get_contents(public_path('images/fenix/logo-oficial.jpg'))
+        );
+        if ($socio->tieneCredencialesActivas()) {
+            $svgContenido = \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')
                 ->size(200)
-                ->generate(config('app.url') . '/terminal/scan/' . $socio->token, $qrPath);
+                ->generate(config('app.url') . '/terminal/scan/' . $socio->qr_token);
+            $svgData = 'data:image/svg+xml;base64,' . base64_encode($svgContenido);
         }
 
-        // Codificar la imagen en base64 para que DomPDF la renderice correctamente desde memoria
-        $svgContenido = file_get_contents($qrPath);
-        $svgData = 'data:image/svg+xml;base64,' . base64_encode($svgContenido);
-
-        $pdf = Pdf::loadView('reportes.tarjeta', compact('socio', 'svgData'));
+        $pdf = Pdf::loadView('reportes.tarjeta', compact('socio', 'svgData', 'logoData'));
+        Auditoria::registrar('descarga', 'tarjeta_pdf_descargada', $socio, datosDespues: [
+            'con_qr' => $svgData !== null,
+        ]);
         $pdf->setPaper([0, 0, 153.07, 243.78], 'portrait');
         $pdf->setOption('isHtml5ParserEnabled', true);
         $pdf->setOption('isRemoteEnabled', false);

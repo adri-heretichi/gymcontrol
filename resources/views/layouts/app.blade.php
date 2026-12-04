@@ -4,7 +4,10 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="gym-realtime-role" content="{{ auth()->user()->esDuena() ? 'admin' : (auth()->user()->esRecepcionista() ? 'reception' : '') }}">
+        <meta name="gym-realtime-user" content="{{ auth()->id() }}">
 
+        <meta name="gym-next-state-refresh" content="{{ now()->endOfDay()->addSecond()->getTimestampMs() }}">
         <title>{{ config('app.name', 'Laravel') }}</title>
 
         <!-- Fonts -->
@@ -12,24 +15,26 @@
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/echo.js'])
     </head>
     <body class="font-sans antialiased">
         <div class="min-h-screen bg-gray-100 flex flex-col">
             <livewire:layout.navigation />
+            <x-gym.realtime-status />
+            <x-gym.aviso-inactividad />
 
             <!-- Banner del clima fijo debajo de la navegación -->
             <div id="clima-banner-app"
                  class="hidden items-center justify-center gap-4 px-6 py-2 text-sm font-semibold"
-                 style="background: linear-gradient(135deg, rgba(26,42,94,0.08) 0%, rgba(99,102,241,0.08) 100%);
-                        border-bottom: 1px solid rgba(99,102,241,0.15);">
+                 style="background: linear-gradient(135deg, rgba(249,115,22,0.08) 0%, rgba(212,167,44,0.08) 100%);
+                        border-bottom: 1px solid rgba(249,115,22,0.2);">
                 <span id="clima-icono-app" class="text-lg"></span>
                 <span class="text-slate-600 dark:text-slate-300">
-                    🌡️ <span id="clima-temp-app" class="font-bold text-indigo-600"></span>°C
+                    🌡️ <span id="clima-temp-app" class="font-bold text-orange-700"></span>°C
                     &nbsp;|&nbsp;
-                    💧 <span id="clima-humedad-app" class="font-bold text-indigo-600"></span>%
+                    💧 <span id="clima-humedad-app" class="font-bold text-orange-700"></span>%
                     &nbsp;|&nbsp;
-                    💨 <span id="clima-viento-app" class="font-bold text-indigo-600"></span> km/h
+                    💨 <span id="clima-viento-app" class="font-bold text-orange-700"></span> km/h
                     &nbsp;|&nbsp;
                     <span id="clima-desc-app" class="text-slate-500"></span>
                     · Formosa
@@ -47,6 +52,13 @@
 
             <!-- Page Content -->
             <main class="flex-1">
+                @if(request()->routeIs('membresias.*', 'disciplinas.*', 'grupos.*'))
+                    <x-gym.module-sections module="Membresías" />
+                @elseif(request()->routeIs('socios.*', 'inscripciones.*'))
+                    <x-gym.module-sections module="Socios" />
+                @elseif(request()->routeIs('control-acceso', 'asistencias.*'))
+                    <x-gym.module-sections module="Control de Acceso" />
+                @endif
                 {{ $slot }}
             </main>
 
@@ -101,7 +113,7 @@
                                         Lógica del sistema, base de datos y gestión de información
                                     </div>
                                     <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                                        Responsable de organizar el funcionamiento interno de GymControl, incluyendo la gestión de socios, membresías, pagos, aptos físicos y asistencias. Su trabajo permite que la información se registre, se procese y se consulte correctamente.
+                                        Responsable de organizar el funcionamiento interno de GymControl, incluyendo socios, actividades, coberturas, certificados individuales y asistencias.
                                     </p>
                                 </div>
 
@@ -137,7 +149,7 @@
                                         Integración entre interfaz, funcionalidades y control de asistencia
                                     </div>
                                     <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                                        Responsable de conectar la parte visual con la lógica interna del sistema. Su trabajo se enfoca en integrar funciones como ingreso y egreso de socios, validación de membresías, uso de token o QR y generación de reportes dentro de GymControl.
+                                        Responsable de conectar la interfaz con los flujos de inscripción, pagos por actividad, ingreso y egreso por PIN o QR, y generación de reportes.
                                     </p>
                                 </div>
                             </div>

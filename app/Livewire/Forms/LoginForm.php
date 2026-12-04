@@ -2,8 +2,11 @@
 
 namespace App\Livewire\Forms;
 
+use App\Models\User;
+use App\Services\AuditoriaAutenticacion;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -30,8 +33,21 @@ class LoginForm extends Form
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only(['email', 'password']), $this->remember)) {
+        $credenciales = $this->only(['email', 'password']);
+
+        if (! Auth::attemptWhen($credenciales, fn (User $user) => $user->estaActivo(), $this->remember)) {
             RateLimiter::hit($this->throttleKey());
+
+            $user = User::query()->where('email', $this->email)->first();
+            if ($user && ! $user->estaActivo() && Hash::check($this->password, $user->password)) {
+                AuditoriaAutenticacion::loginFallido($this->email, 'login_rechazado_cuenta_desactivada', $user);
+
+                throw ValidationException::withMessages([
+                    'form.email' => 'Tu cuenta está desactivada.',
+                ]);
+            }
+
+            AuditoriaAutenticacion::loginFallido($this->email, 'login_fallido', $user);
 
             throw ValidationException::withMessages([
                 'form.email' => trans('auth.failed'),
@@ -51,6 +67,12 @@ class LoginForm extends Form
         }
 
         event(new Lockout(request()));
+
+        AuditoriaAutenticacion::loginFallido(
+            $this->email,
+            'login_bloqueado_por_intentos',
+            User::query()->where('email', $this->email)->first(),
+        );
 
         $seconds = RateLimiter::availableIn($this->throttleKey());
 

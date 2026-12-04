@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\User;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -11,14 +12,11 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // Llamamos a cada uno de los seeders en orden de dependencia
-        $this->call([
-            UserSeeder::class,         // 1. Usuarios técnicos (admin/recepcionista)
-            MembresiaSeeder::class,    // 2. Planes de membresía
-            SocioSeeder::class,        // 3. Socios (requiere membresías)
-            AptoFisicoSeeder::class,    // 4. Aptos médicos (requiere socios)
-            PagoSeeder::class,          // 5. Historial de pagos (requiere socios)
-            AsistenciaSeeder::class,    // 6. Historial de asistencias (requiere socios)
-        ]);
+        // Instalación inicial: operadores originales y catálogo, sin socios precargados.
+        if (User::query()->doesntExist()) {
+            $this->call(UserSeeder::class);
+        }
+
+        $this->call(DisciplinaSeeder::class);
     }
 }

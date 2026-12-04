@@ -1,4 +1,4 @@
-<div class="py-12 bg-slate-50 dark:bg-slate-900 min-h-screen">
+<div data-gym-sync="operators permissions" class="py-12 bg-slate-50 dark:bg-slate-900 min-h-screen">
     <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
         
         <!-- Mensajes Flash de Retroalimentación -->
@@ -65,6 +65,7 @@
                             <th class="custom-table-th">Nombre</th>
                             <th class="custom-table-th">Correo Electrónico</th>
                             <th class="custom-table-th">Rol de Permisos</th>
+                            <th class="custom-table-th">Estado</th>
                             <th class="custom-table-th text-center">Acciones</th>
                         </tr>
                     </thead>
@@ -81,7 +82,7 @@
                                 </td>
                                 <!-- Rol -->
                                 <td class="custom-table-td">
-                                    @if($operador->rol === 'admin')
+                                    @if($operador->esDuena())
                                         <span class="badge-info">
                                             Administrador
                                         </span>
@@ -91,8 +92,16 @@
                                         </span>
                                     @endif
                                 </td>
+                                <!-- Estado -->
+                                <td class="custom-table-td">
+                                    @if($operador->estaActivo())
+                                        <span class="badge-success">Activa</span>
+                                    @else
+                                        <span class="badge-danger">Desactivada</span>
+                                    @endif
+                                </td>
                                 <!-- Acciones -->
-                                <td class="custom-table-td text-center">
+                                <td class="custom-table-td text-center whitespace-nowrap">
                                     <!-- Editar y Cambiar Contraseña -->
                                     <a href="{{ route('operadores.edit', $operador->id) }}" class="btn-action-edit" wire:navigate>
                                         <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -100,11 +109,27 @@
                                         </svg>
                                         Editar / Contraseña
                                     </a>
+                                    @can('administrar-operadores')
+                                        @unless($operador->is(auth()->user()))
+                                            @if($operador->estaActivo())
+                                                <button type="button" class="btn-action-danger ml-1"
+                                                        wire:click="cambiarEstado({{ $operador->id }}, false)"
+                                                        wire:confirm="¿Desactivar la cuenta de {{ $operador->name }}? Se van a cerrar sus sesiones y revocar sus tokens.">
+                                                    Desactivar
+                                                </button>
+                                            @else
+                                                <button type="button" class="btn-action-success ml-1"
+                                                        wire:click="cambiarEstado({{ $operador->id }}, true)">
+                                                    Activar
+                                                </button>
+                                            @endif
+                                        @endunless
+                                    @endcan
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="custom-table-td text-center text-slate-400 dark:text-slate-500 italic">
+                                <td colspan="5" class="custom-table-td text-center text-slate-400 dark:text-slate-500 italic">
                                     No se encontraron operadores registrados.
                                 </td>
                             </tr>

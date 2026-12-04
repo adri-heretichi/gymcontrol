@@ -60,7 +60,7 @@ class AptoFisicoValidationTest extends TestCase
      */
     public function test_autocompletado_fecha_vencimiento(): void
     {
-        $this->actingAs($this->recepcionista);
+        $this->actingAs($this->admin);
 
         Livewire::test(\App\Livewire\AptosFisicos\CrearAptoFisico::class, ['socio' => $this->socio])
             ->set('fecha_emision', '2026-06-08')
@@ -72,10 +72,10 @@ class AptoFisicoValidationTest extends TestCase
      */
     public function test_validacion_archivo_apto_fisico(): void
     {
-        $this->actingAs($this->recepcionista);
+        $this->actingAs($this->admin);
 
         // 1. Archivo PDF válido (dentro del límite)
-        $archivoValido = UploadedFile::fake()->create('certificado.pdf', 1024, 'application/pdf');
+        $archivoValido = UploadedFile::fake()->createWithContent('certificado.pdf', "%PDF-1.4\nCertificado ficticio de prueba\n%%EOF");
 
         Livewire::test(\App\Livewire\AptosFisicos\CrearAptoFisico::class, ['socio' => $this->socio])
             ->set('fecha_emision', '2026-06-08')
@@ -84,10 +84,16 @@ class AptoFisicoValidationTest extends TestCase
             ->call('guardar')
             ->assertHasNoErrors();
 
+        // Presentación y aprobación son pasos separados; se conservan las comprobaciones de almacenamiento.
+        $presentado = AptoFisico::firstOrFail();
+        $this->assertSame(AptoFisico::ESTADO_PENDIENTE_REVISION, $presentado->estado);
+        Livewire::test(\App\Livewire\AptosFisicos\EditarAptoFisico::class, ['aptoFisico' => $presentado])
+            ->set('estado', AptoFisico::ESTADO_VIGENTE)->call('actualizar')->assertHasNoErrors();
+
         // Verificamos que se guardó en la base de datos
         $this->assertDatabaseHas('aptos_fisicos', [
             'socio_id' => $this->socio->id,
-            'estado' => 'vigente',
+            'estado' => AptoFisico::ESTADO_VIGENTE,
         ]);
 
         $apto = AptoFisico::first();
@@ -106,7 +112,7 @@ class AptoFisicoValidationTest extends TestCase
             ->assertHasErrors(['archivo_cargado' => 'mimes']);
 
         // 3. Archivo muy grande (excede 4MB)
-        $archivoPesado = UploadedFile::fake()->create('grande.pdf', 5000, 'application/pdf'); // 5MB
+        $archivoPesado = UploadedFile::fake()->createWithContent('grande.pdf', "%PDF-1.4\n".str_repeat('0', 5000 * 1024)); // 5MB
 
         Livewire::test(\App\Livewire\AptosFisicos\CrearAptoFisico::class, ['socio' => $this->socio])
             ->set('archivo_cargado', $archivoPesado)
@@ -119,7 +125,7 @@ class AptoFisicoValidationTest extends TestCase
      */
     public function test_validacion_fechas_apto_fisico(): void
     {
-        $this->actingAs($this->recepcionista);
+        $this->actingAs($this->admin);
 
         Livewire::test(\App\Livewire\AptosFisicos\CrearAptoFisico::class, ['socio' => $this->socio])
             ->set('fecha_emision', '2026-06-08')
