@@ -34,18 +34,23 @@ class IntegridadVinculosHistoricosTest extends TestCase
             'hora_inicio_programada' => '15:00:00', 'estado' => 'puntual',
         ];
 
-        $this->rechaza(fn () => DB::table('asistencias_clases')->insert($clase + ['asistencia_id' => $permanenciaAjena->id]));
-        $this->rechaza(fn () => DB::table('asistencias_clases')->insert(array_replace($clase, [
+        $sinVinculo = AsistenciaClase::create($clase);
+        $this->rechaza(fn () => DB::table('clase_permanencias')->insert([
+            'clase_id' => $sinVinculo->id, 'asistencia_id' => $permanenciaAjena->id,
+        ]));
+        $this->rechaza(fn () => AsistenciaClase::registrar(array_replace($clase, [
             'grupo_id' => $distinto->id, 'inscripcion_id' => $inscripcion->id,
         ])));
+        $sinVinculo->delete();
 
-        $primera = AsistenciaClase::create($clase + ['asistencia_id' => $permanencia->id, 'inscripcion_id' => $inscripcion->id]);
-        AsistenciaClase::create(array_replace($clase, ['hora_inicio_programada' => '16:00:00', 'asistencia_id' => $permanencia->id]));
+        $primera = AsistenciaClase::registrar($clase + ['asistencia_id' => $permanencia->id, 'inscripcion_id' => $inscripcion->id, 'hora_fin_programada' => '16:00:00']);
+        AsistenciaClase::registrar(array_replace($clase, ['hora_inicio_programada' => '16:00:00', 'asistencia_id' => $permanencia->id]));
         $ausencia = AsistenciaClase::create(array_replace($clase, [
             'hora_inicio_programada' => '17:00:00', 'estado' => 'ausencia_confirmada',
         ]));
         $this->assertSame(2, $permanencia->asistenciasClases()->count());
         $this->assertNull($ausencia->asistencia_id);
+        $this->assertSame('16:00:00', DB::table('asistencias_clases_reconstruidas')->where('id', $primera->id)->value('hora_fin_programada'));
         $this->rechaza(fn () => DB::table('asistencias')->where('id', $permanencia->id)->update(['socio_id' => $otro->id]));
 
         $solicitud = [
@@ -64,6 +69,26 @@ class IntegridadVinculosHistoricosTest extends TestCase
         $this->assertNull($historial->refresh()->inscripcion_id);
         $this->assertSame($grupo->id, $historial->grupo_id);
         $this->assertSame($socio->id, $historial->socio_id);
+    }
+
+    public function test_reconstruye_fin_fijo_y_nulos_heredados_sin_multiplicar_filas(): void
+    {
+        $socio = $this->socio('99001003');
+        $disciplina = Disciplina::create(['nombre' => 'Funcional QA', 'estado' => 'activo']);
+        $grupo = Grupo::create(['disciplina_id' => $disciplina->id, 'nombre' => 'A', 'cupo_maximo' => 15]);
+        $base = ['socio_id' => $socio->id, 'grupo_id' => $grupo->id, 'estado' => 'puntual'];
+
+        AsistenciaClase::registrar($base + ['fecha' => '2026-12-09', 'hora_inicio_programada' => '15:00:00', 'hora_fin_programada' => '16:00:00']);
+        AsistenciaClase::registrar($base + ['fecha' => '2026-12-16', 'hora_inicio_programada' => '15:00:00']);
+        AsistenciaClase::registrar($base + ['fecha' => '2026-12-16', 'hora_fin_programada' => '17:30:00']);
+        AsistenciaClase::registrar(array_replace($base, [
+            'fecha' => '2026-12-16', 'hora_inicio_programada' => '15:00:00', 'hora_fin_programada' => '16:00:00',
+            'socio_id' => $this->socio('99001004')->id,
+        ]));
+
+        $this->assertDatabaseCount('clase_franjas', 1);
+        $this->assertSame(['16:00:00', null, '17:30:00', '16:00:00'],
+            DB::table('asistencias_clases_reconstruidas')->orderBy('id')->pluck('hora_fin_programada')->all());
     }
 
     private function socio(string $dni): Socio

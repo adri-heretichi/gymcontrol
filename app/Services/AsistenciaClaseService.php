@@ -138,7 +138,7 @@ class AsistenciaClaseService
             );
             $estado = $this->estadoDePresentacion($momento, $inicioProgramado);
 
-            $asistenciaClase = AsistenciaClase::create([
+            $asistenciaClase = AsistenciaClase::registrar([
                 'asistencia_id' => $asistenciaFisica->id,
                 'socio_id' => $socioBloqueado->id,
                 'inscripcion_id' => $inscripcion->id,
@@ -265,7 +265,7 @@ class AsistenciaClaseService
                     continue;
                 }
 
-                $ausencia = AsistenciaClase::create([
+                $ausencia = AsistenciaClase::registrar([
                     'socio_id' => $inscripcion->socio_id,
                     'inscripcion_id' => $inscripcion->id,
                     'grupo_id' => $grupoActual->id,

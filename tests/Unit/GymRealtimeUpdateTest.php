@@ -85,10 +85,10 @@ class GymRealtimeUpdateTest extends TestCase
     {
         $attendance = (new AsistenciaClase)->forceFill([
             'id' => 3,
-            'asistencia_id' => 17,
             'estado' => 'tarde',
             'origen_registro' => 'recepcion',
         ]);
+        $attendance->setRelation('asistenciaFisica', (new Asistencia)->forceFill(['id' => 17]));
         $attendance->created_at = now();
 
         $payload = GymRealtimeUpdate::classAttendance(
@@ -98,6 +98,7 @@ class GymRealtimeUpdateTest extends TestCase
         )->broadcastWith();
 
         $this->assertSame(3, $payload['attendance_id']);
+        $this->assertSame(17, $payload['movement_id']);
         $this->assertSame('Kickboxing noche', $payload['group']);
         $this->assertSame('Kickboxing', $payload['discipline']);
         $this->assertSame('tarde', $payload['status']);
