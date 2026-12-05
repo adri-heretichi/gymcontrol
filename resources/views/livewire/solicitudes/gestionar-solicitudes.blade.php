@@ -1,4 +1,4 @@
-<div data-gym-sync="requests operations members groups permissions" @class(['py-8 bg-slate-50 dark:bg-slate-900 min-h-screen' => !$integrado])>
+<div data-gym-sync="requests members groups permissions" @class(['py-8 bg-slate-50 dark:bg-slate-900 min-h-screen' => !$integrado])>
     <div @class(['space-y-6', 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8' => !$integrado])>
         @unless($integrado)
             <a href="{{ route('dashboard') }}#solicitudes" wire:navigate class="btn-secondary">{{ auth()->user()->esDuena() ? 'Panel Administrativo · Solicitudes' : 'Panel de Recepción · Mis solicitudes' }}</a>
@@ -131,23 +131,6 @@
             </div>
             <div class="mt-4">{{ $solicitudes->links() }}</div>
         </section>
-
-        @if(auth()->user()->esRecepcionista())
-            <section class="main-card">
-                <h2 class="text-lg font-black text-slate-900 dark:text-white">Mis últimas operaciones</h2>
-                <p class="mb-4 text-xs text-slate-500">Hasta 50 acciones registradas por tu cuenta. Este panel no expone la auditoría administrativa completa.</p>
-                <div class="divide-y divide-slate-100 dark:divide-slate-800">
-                    @forelse($movimientosRecepcion as $movimiento)
-                        <div class="flex flex-wrap justify-between gap-2 py-3 text-sm">
-                            <span class="font-semibold">{{ str_replace('_', ' ', ucfirst($movimiento->accion)) }}</span>
-                            <span class="text-xs text-slate-500">{{ ucfirst(str_replace('_', ' ', $movimiento->tipo_evento)) }} · {{ $movimiento->created_at->format('d/m/Y H:i') }}</span>
-                        </div>
-                    @empty
-                        <p class="py-4 text-sm text-slate-500">Todavía no hay operaciones para mostrar.</p>
-                    @endforelse
-                </div>
-            </section>
-        @endif
 
         @if($solicitudId && auth()->user()->esDuena())
             @php($seleccionada = \App\Models\Solicitud::query()->find($solicitudId))
