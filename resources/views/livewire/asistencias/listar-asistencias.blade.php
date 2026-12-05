@@ -300,7 +300,6 @@
                             <th class="custom-table-th">Estado</th>
                             <th class="custom-table-th">Entrada</th>
                             <th class="custom-table-th">Salida</th>
-                            <th class="custom-table-th">Acciones</th>
                         </tr></thead>
                         <tbody>
                             @forelse($asistenciasClases as $clase)
@@ -323,16 +322,9 @@
                                             <span class="badge-success">En sala</span>
                                         @endif
                                     </td>
-                                    <td class="custom-table-td">
-                                        @if(auth()->user()->esDuena())
-                                            <button type="button" wire:click="editarAsistenciaClase({{ $clase->id }})" class="btn-action-edit">Corregir</button>
-                                        @else
-                                            <button type="button" wire:click="prepararSolicitudCorreccion('clase', {{ $clase->id }})" class="btn-action-edit">Solicitar corrección</button>
-                                        @endif
-                                    </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="8" class="custom-table-td text-center">No hay asistencias por clase para los filtros aplicados.</td></tr>
+                                <tr><td colspan="7" class="custom-table-td text-center">No hay asistencias por clase para los filtros aplicados.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -340,9 +332,6 @@
                 <div class="mt-4">{{ $asistenciasClases->links() }}</div>
             </div>
 
-            @if($mensajeCorreccion)
-                <p class="font-bold text-emerald-700 dark:text-emerald-300" role="status">{{ $mensajeCorreccion }}</p>
-            @endif
         </section>
 
         <!-- Historial general de ingresos -->
@@ -357,7 +346,6 @@
                         <th class="custom-table-th">Hora Ingreso</th>
                         <th class="custom-table-th">Salida</th>
                         <th class="custom-table-th">Permanencia</th>
-                        <th class="custom-table-th text-right">Acciones</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -401,17 +389,10 @@
                                     {{ $asistencia->permanencia_formateada }}
                                 </span>
                             </td>
-                            <td class="custom-table-td text-right">
-                                @if(auth()->user()->esDuena())
-                                    <button type="button" wire:click="edit({{ $asistencia->id }})" class="btn-action-edit">Corregir</button>
-                                @else
-                                    <button type="button" wire:click="prepararSolicitudCorreccion('permanencia', {{ $asistencia->id }})" class="btn-action-edit">Solicitar corrección</button>
-                                @endif
-                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-6 py-12 text-center text-slate-400 dark:text-slate-500 italic">
+                            <td colspan="6" class="px-6 py-12 text-center text-slate-400 dark:text-slate-500 italic">
                                 <p class="text-xs font-semibold">No se encontraron registros de asistencias para los filtros aplicados.</p>
                             </td>
                         </tr>
@@ -423,155 +404,5 @@
                 {{ $asistencias->links() }}
             </div>
         </div>
-
-        <!-- Corrección de un ingreso físico (Administración) -->
-        @if ($showEditModal && auth()->user()->esDuena())
-            <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="titulo-correccion-permanencia" role="dialog" aria-modal="true">
-                <div class="modal-wrapper">
-                    <div class="modal-backdrop" wire:click="closeEdit" aria-hidden="true"></div>
-                    <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-                    <div class="modal-panel">
-                        <div class="modal-header">
-                            <div>
-                                <h3 id="titulo-correccion-permanencia" class="text-xl font-black text-slate-900 dark:text-white">Corregir ingreso físico</h3>
-                                <p class="text-xs text-slate-500 font-bold mt-0.5">Socio: {{ $socioNombre }}</p>
-                            </div>
-                            <button type="button" wire:click="closeEdit" class="text-slate-400 hover:text-slate-500" aria-label="Cerrar">✕</button>
-                        </div>
-                        <div class="modal-body">
-                            @include('livewire.asistencias.partials.detalle-registro', ['detalle' => $registroSeleccionado])
-                            <div>
-                                <label for="fecha" class="form-label">Fecha de ingreso</label>
-                                <input type="date" id="fecha" wire:model="fecha" class="form-input" />
-                                @error('fecha') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
-                            </div>
-                            <div>
-                                <label for="hora_ingreso" class="form-label">Hora de ingreso</label>
-                                <input type="time" id="hora_ingreso" step="1" wire:model="hora_ingreso" class="form-input" />
-                                @error('hora_ingreso') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
-                            </div>
-                            <div>
-                                <label for="fecha_salida" class="form-label">Fecha de salida</label>
-                                <input type="date" id="fecha_salida" wire:model="fecha_salida" class="form-input" />
-                                @error('fecha_salida') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
-                            </div>
-                            <div>
-                                <label for="hora_salida" class="form-label">Hora de salida (vacía si sigue en sala o no se registró)</label>
-                                <input type="time" id="hora_salida" step="1" wire:model="hora_salida" class="form-input" />
-                                @error('hora_salida') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
-                            </div>
-                        </div>
-                        <div class="modal-body pt-0 space-y-3">
-                            <div>
-                                <label for="motivoCorreccion" class="form-label">Motivo de la corrección (obligatorio)</label>
-                                <textarea id="motivoCorreccion" wire:model="motivoCorreccion" rows="2" maxlength="1000" class="form-input" placeholder="Por ejemplo: el socio olvidó marcar la salida"></textarea>
-                                @error('motivo') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
-                            </div>
-                            @if($correccionRequiereConfirmacion)
-                                <div class="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                                    <p class="font-semibold">Este registro tiene más de 30 días.</p>
-                                    <label class="mt-1 flex items-start gap-2">
-                                        <input type="checkbox" wire:model="confirmoCorreccionAntigua" class="mt-0.5 rounded border-gray-300">
-                                        <span>Confirmo que quiero corregir un registro de más de 30 días.</span>
-                                    </label>
-                                    @error('confirmacion') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
-                                </div>
-                            @endif
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" wire:click="closeEdit" class="btn-secondary">Cancelar</button>
-                            <button type="button" wire:click="save" class="btn-primary">Guardar cambios</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        @endif
-
-        <!-- Corrección de una asistencia a clase (Administración) -->
-        @if ($showClassEditModal && auth()->user()->esDuena())
-            <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="titulo-correccion-clase" role="dialog" aria-modal="true">
-                <div class="modal-wrapper">
-                    <div class="modal-backdrop" wire:click="closeClassEdit" aria-hidden="true"></div>
-                    <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-                    <div class="modal-panel">
-                        <div class="modal-header">
-                            <h3 id="titulo-correccion-clase" class="text-xl font-black text-slate-900 dark:text-white">Corregir asistencia a clase</h3>
-                            <button type="button" wire:click="closeClassEdit" class="text-slate-400 hover:text-slate-500" aria-label="Cerrar">✕</button>
-                        </div>
-                        <div class="modal-body">
-                            @include('livewire.asistencias.partials.detalle-registro', ['detalle' => $registroSeleccionado])
-                            <p class="text-xs text-slate-500">Esta corrección cambia solo la marca de la clase. La entrada y la salida físicas se corrigen desde el historial general.</p>
-                            <div>
-                                <label for="classAttendanceStatus" class="form-label">Estado</label>
-                                <select id="classAttendanceStatus" wire:model="classAttendanceStatus" class="form-input">
-                                    <option value="puntual">Presente · puntual</option>
-                                    <option value="tarde">Presente · tarde</option>
-                                    <option value="pendiente">Presente · tardanza sin determinar</option>
-                                    <option value="ausencia_confirmada">Ausencia confirmada</option>
-                                    <option value="ausente_justificado">Ausencia justificada (histórico)</option>
-                                    <option value="cancelado">Cancelada</option>
-                                </select>
-                                @error('classAttendanceStatus') <span class="text-xs text-rose-500">{{ $message }}</span> @enderror
-                                @error('estado') <span class="text-xs text-rose-500">{{ $message }}</span> @enderror
-                            </div>
-                            <div>
-                                <label for="classAttendanceTime" class="form-label">Hora real de presentación</label>
-                                <input id="classAttendanceTime" type="time" step="1" wire:model="classAttendanceTime" class="form-input">
-                                @error('classAttendanceTime') <span class="text-xs text-rose-500">{{ $message }}</span> @enderror
-                                @error('hora_marcado') <span class="text-xs text-rose-500">{{ $message }}</span> @enderror
-                            </div>
-                        </div>
-                        <div class="modal-body pt-0 space-y-3">
-                            <div>
-                                <label for="motivoCorreccionClase" class="form-label">Motivo de la corrección (obligatorio)</label>
-                                <textarea id="motivoCorreccionClase" wire:model="motivoCorreccion" rows="2" maxlength="1000" class="form-input" placeholder="Por ejemplo: llegó tarde y se marcó como puntual"></textarea>
-                                @error('motivo') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
-                            </div>
-                            @if($correccionRequiereConfirmacion)
-                                <div class="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                                    <p class="font-semibold">Este registro tiene más de 30 días.</p>
-                                    <label class="mt-1 flex items-start gap-2">
-                                        <input type="checkbox" wire:model="confirmoCorreccionAntigua" class="mt-0.5 rounded border-gray-300">
-                                        <span>Confirmo que quiero corregir un registro de más de 30 días.</span>
-                                    </label>
-                                    @error('confirmacion') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
-                                </div>
-                            @endif
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" wire:click="closeClassEdit" class="btn-secondary">Cancelar</button>
-                            <button type="button" wire:click="guardarCorreccionClase" class="btn-primary">Guardar corrección</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        @endif
-
-        <!-- Solicitud de corrección (Recepción) -->
-        @if ($tipoCorreccion !== '' && ! auth()->user()->esDuena())
-            <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="titulo-solicitud-correccion" role="dialog" aria-modal="true">
-                <div class="modal-wrapper">
-                    <div class="modal-backdrop" wire:click="cancelarSolicitudCorreccion" aria-hidden="true"></div>
-                    <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-                    <form wire:submit.prevent="enviarSolicitudCorreccion" class="modal-panel">
-                        <div class="modal-header">
-                            <h3 id="titulo-solicitud-correccion" class="text-xl font-black text-slate-900 dark:text-white">Solicitar corrección</h3>
-                            <button type="button" wire:click="cancelarSolicitudCorreccion" class="text-slate-400 hover:text-slate-500" aria-label="Cerrar">✕</button>
-                        </div>
-                        <div class="modal-body">
-                            @include('livewire.asistencias.partials.detalle-registro', ['detalle' => $registroSeleccionado])
-                            <label for="descripcion-correccion" class="form-label">Motivo de la solicitud para la dueña</label>
-                            <textarea id="descripcion-correccion" wire:model="descripcionCorreccion" minlength="10" maxlength="1000" required class="form-input"></textarea>
-                            @error('descripcion') <span class="text-xs text-rose-500">{{ $message }}</span> @enderror
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" wire:click="cancelarSolicitudCorreccion" class="btn-secondary">Cancelar</button>
-                            <button type="submit" class="btn-primary">Enviar solicitud</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        @endif
-
     </div>
 </div>

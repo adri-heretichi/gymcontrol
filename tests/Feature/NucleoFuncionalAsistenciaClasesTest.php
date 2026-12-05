@@ -603,7 +603,7 @@ class NucleoFuncionalAsistenciaClasesTest extends TestCase
     {
         $this->actingAs($this->recepcionista);
         \Livewire\Livewire::test(\App\Livewire\Asistencias\ListarAsistencias::class)
-            ->call('edit', 1)
+            ->call('confirmarAusencias', $this->funcional->id, '18:00:00')
             ->assertForbidden();
     }
 
@@ -641,15 +641,12 @@ class NucleoFuncionalAsistenciaClasesTest extends TestCase
             'fecha' => '2026-11-09',
             'hora_ingreso' => '18:00:00',
         ]);
-        $this->actingAs($this->recepcionista);
-        \Illuminate\Support\Facades\Http::fake();
-        \Livewire\Livewire::test(\App\Livewire\Asistencias\ListarAsistencias::class)
-            ->call('prepararSolicitudCorreccion', 'permanencia', $entry->id)
-            ->set('descripcionCorreccion', 'La hora asentada debe revisarse con el registro del gimnasio.')
-            ->call('enviarSolicitudCorreccion')
-            ->assertHasNoErrors();
-
-        $solicitud = Solicitud::where('solicitante_id', $this->recepcionista->id)->firstOrFail();
+        $solicitud = app(\App\Services\SolicitudService::class)->crearCorreccion(
+            'permanencia',
+            $entry->id,
+            $this->recepcionista,
+            'La hora asentada debe revisarse con el registro del gimnasio.'
+        );
         $this->assertSame(Solicitud::ESTADO_PENDIENTE, $solicitud->estado);
         $this->assertSame('18:00:00', $entry->fresh()->hora_ingreso);
     }
