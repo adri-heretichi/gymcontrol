@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Grupo;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\UserSeeder;
@@ -15,7 +16,7 @@ class OriginalUserSeederTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_clean_installation_creates_only_original_operators_and_disciplines(): void
+    public function test_clean_installation_creates_operators_disciplines_and_catalog_without_members(): void
     {
         $this->seed(DatabaseSeeder::class);
 
@@ -31,9 +32,22 @@ class OriginalUserSeederTest extends TestCase
         foreach (['Krav Maga Kids' => 30000, 'Kapap Krav Maga' => 35000, 'Kickboxing Muay Thai' => 35000, 'Funcional' => 35000] as $nombre => $precio) {
             $this->assertDatabaseHas('disciplinas', ['nombre' => $nombre, 'precio' => $precio]);
         }
-        foreach (['socios', 'inscripciones', 'pagos', 'pago_detalles', 'aptos_fisicos', 'asistencias', 'asistencias_clases', 'grupos', 'grupo_horarios', 'membresias', 'solicitudes'] as $tabla) {
+        // Catálogo vigente: ocho grupos de mañana (un día) y cinco de tarde (lunes a viernes), cupo 15.
+        $this->assertDatabaseCount('grupos', 13);
+        $this->assertDatabaseCount('grupo_horarios', 8 + 5 * 5);
+        $this->assertSame(13, Grupo::where('cupo_maximo', 15)->where('estado', 'activo')->count());
+        $this->assertDatabaseHas('grupo_horarios', ['dia_semana' => 'martes', 'hora_inicio' => '08:00:00', 'hora_fin' => '09:00:00']);
+        foreach (['socios', 'inscripciones', 'pagos', 'pago_detalles', 'aptos_fisicos', 'asistencias', 'asistencias_clases', 'membresias', 'solicitudes'] as $tabla) {
             $this->assertDatabaseCount($tabla, 0);
         }
+
+        // Repetirla no duplica ni modifica el catálogo existente.
+        Grupo::query()->update(['cupo_maximo' => 20]);
+        $this->seed(DatabaseSeeder::class);
+        $this->assertDatabaseCount('grupos', 13);
+        $this->assertDatabaseCount('grupo_horarios', 33);
+        $this->assertSame(13, Grupo::where('cupo_maximo', 20)->count());
+        $this->assertDatabaseCount('users', 2);
     }
 
     public function test_repeated_seeding_restores_original_fields_without_duplicating_operators(): void

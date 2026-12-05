@@ -3,6 +3,7 @@
 namespace App\Livewire\Solicitudes;
 
 use App\Livewire\Concerns\SyncsGymState;
+use App\Models\AptoFisico;
 use App\Models\Asistencia;
 use App\Models\AsistenciaClase;
 use App\Models\Socio;
@@ -27,7 +28,8 @@ class GestionarSolicitudes extends Component
     #[Locked]
     public bool $integrado = false;
 
-    public string $estadoFiltro = Solicitud::ESTADO_PENDIENTE;
+    /** Por defecto: lo que requiere acción arriba y el historial debajo. */
+    public string $estadoFiltro = 'todas';
 
     public string $buscar = '';
 
@@ -52,7 +54,7 @@ class GestionarSolicitudes extends Component
     public string $correccionHoraClase = '';
 
     protected $queryString = [
-        'estadoFiltro' => ['except' => 'pendiente'],
+        'estadoFiltro' => ['except' => 'todas'],
         'buscar' => ['except' => ''],
     ];
 
@@ -131,7 +133,11 @@ class GestionarSolicitudes extends Component
         Gate::authorize('resolver', $solicitud);
 
         $rules = [
-            'respuesta' => ['required', 'string', 'max:1000'],
+            'respuesta' => [
+                $solicitud->tipo === Solicitud::TIPO_EXCEPCION_MEDICA ? 'nullable' : 'required',
+                'string',
+                'max:1000',
+            ],
             'decisionMedica' => [
                 $decision === Solicitud::ESTADO_APROBADA && $solicitud->tipo === Solicitud::TIPO_EXCEPCION_MEDICA
                     ? 'required'
@@ -179,7 +185,7 @@ class GestionarSolicitudes extends Component
                 $solicitud,
                 auth()->user(),
                 $decision,
-                $validated['respuesta'],
+                (string) ($validated['respuesta'] ?? ''),
                 $validated['decisionMedica'] ?: null,
                 $correccion
             );
@@ -222,10 +228,21 @@ class GestionarSolicitudes extends Component
                 });
             });
 
-        $solicitudes = $query->orderByDesc('created_at')->paginate(15);
+        // Primero lo que requiere acción (pendientes, la más antigua arriba); después el historial reciente.
+        $solicitudes = $query
+            ->orderByRaw("CASE WHEN estado = 'pendiente' THEN 0 ELSE 1 END")
+            ->orderByRaw("CASE WHEN estado = 'pendiente' THEN created_at END ASC")
+            ->orderByRaw('COALESCE(fecha_decision, created_at) DESC')
+            ->orderBy('id')
+            ->paginate(15);
 
         return view('livewire.solicitudes.gestionar-solicitudes', [
             'solicitudes' => $solicitudes,
+            'aptosPorRevisar' => $usuario->esDuena() && in_array($this->estadoFiltro, ['todas', Solicitud::ESTADO_PENDIENTE], true)
+                ? AptoFisico::query()->with('socio:id,nombre,apellido')
+                    ->where('estado', AptoFisico::ESTADO_PENDIENTE_REVISION)
+                    ->orderBy('created_at')->orderBy('id')->get()
+                : collect(),
             'socios' => $usuario->esRecepcionista()
                 ? Socio::query()->select(['id', 'nombre', 'apellido'])->where('estado', 'activo')->orderBy('apellido')->orderBy('nombre')->limit(300)->get()
                 : collect(),

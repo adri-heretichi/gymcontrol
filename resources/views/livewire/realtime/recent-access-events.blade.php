@@ -13,7 +13,7 @@
                     <div wire:key="acceso-{{ $evento['id'] }}" class="flex flex-col gap-1 rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/50 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <span class="font-bold text-slate-900 dark:text-white">{{ $evento['socio'] }}</span>
-                            <span class="ml-2 text-xs text-slate-500 dark:text-slate-400">{{ $evento['operacion'] }} · {{ $evento['metodo'] }}</span>
+                            <span class="ml-2 text-xs text-slate-500 dark:text-slate-400">{{ $evento['operacion'] }} · {{ $evento['metodo'] }}@if($evento['grupo']) · {{ $evento['grupo'] }}@endif</span>
                             <p class="mt-1 text-sm text-slate-700 dark:text-slate-200">{{ $evento['motivo'] }}</p>
                         </div>
                         <time class="shrink-0 text-xs text-slate-500">{{ $evento['momento']?->format('d/m/Y H:i') }}</time>

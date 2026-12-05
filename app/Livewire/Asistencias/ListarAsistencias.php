@@ -400,7 +400,7 @@ class ListarAsistencias extends Component
 
     public function render()
     {
-        $query = Asistencia::query()->with(['socio']);
+        $query = Asistencia::query()->with(['socio', 'asistenciasClases.grupo.disciplina']);
 
         // Filtro por búsqueda de socio (Nombre, Apellido o DNI)
         if (! empty($this->search)) {
@@ -413,12 +413,12 @@ class ListarAsistencias extends Component
 
         // Filtro por fecha desde
         if (! empty($this->fechaDesde)) {
-            $query->where('fecha', '>=', $this->fechaDesde);
+            $query->whereDate('fecha', '>=', $this->fechaDesde);
         }
 
         // Filtro por fecha hasta
         if (! empty($this->fechaHasta)) {
-            $query->where('fecha', '<=', $this->fechaHasta);
+            $query->whereDate('fecha', '<=', $this->fechaHasta);
         }
 
         // Filtro por estado

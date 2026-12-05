@@ -149,53 +149,38 @@ En una base nueva, `migrate:status` puede indicar que aún falta la tabla de mig
 
 La contraseña inicial original de ambos operadores es `password`, almacenada mediante `Hash::make()`. Esta contraseña predeterminada es exclusiva del entorno académico/local y no debe utilizarse en producción. No hay un seeder independiente de roles.
 
-Verificar nuevamente la carpeta y base nuevas y ejecutar:
+Verificar nuevamente la carpeta y base nuevas y ejecutar la **carga inicial**:
 
 ```powershell
-php artisan db:seed --class=DatabaseSeeder
+php artisan db:seed
 ```
 
-El comportamiento original utiliza `updateOrCreate`: volver a ejecutar UserSeeder actualiza los nombres, roles y contraseñas de esos correos. Ejecutá UserSeeder únicamente en una instalación nueva sin cuentas.
+`DatabaseSeeder` crea las cuentas de Administración y Recepción solo si no existe ninguna cuenta, carga las cuatro disciplinas con sus precios y el catálogo vigente de grupos y horarios (`CatalogoSeeder`): ocho grupos de mañana `DEMO FENIX - Grupo A/B` (08:00 y 09:00, un día por disciplina) y cinco grupos `Ensayo Fénix` de 15:00 a 20:00, de lunes a viernes, todos con cupo 15. **No crea socios.** Repetirla no duplica ni modifica disciplinas, grupos, horarios, cupos ni precios existentes. UserSeeder usa `updateOrCreate`: ejecutalo por separado únicamente en una instalación nueva sin cuentas.
 
-DatabaseSeeder carga las disciplinas y ejecuta UserSeeder únicamente si no existen cuentas. Una instalación nueva comienza con dos operadores, cuatro disciplinas y **cero socios, grupos, inscripciones, pagos, certificados, asistencias y credenciales de socios**. El catálogo es idempotente y no sobrescribe precios, descripciones o estados de disciplinas existentes, incluso si su precio está vacío.
+### Carga explícita del grupo de ensayo
 
-Los seeders históricos de socios, membresías y movimientos quedan fuera de la ejecución normal; no ejecutarlos sobre bases existentes. No se precargan los ocho grupos ficticios: sus grupos y horarios se configuran desde Membresías según lo autorizado por la dueña.
+La segunda carga es explícita y prepara el único grupo de ensayo: **Kapap Krav Maga · DEMO FENIX - Grupo A, martes de 08:00 a 09:00**, lleno en 15/15 y con 0 en espera. Los quince socios ficticios se llaman `<Nombre> Grupo Lleno` (por ejemplo, Sofía Grupo Lleno) y son los únicos socios precargados. Un socio nuevo anotado en ese grupo queda primero en la lista de espera y el cupo sigue en 15/15.
 
-### Práctica de exposición Fénix
+El historial se registra el día anterior a la defensa (`GYMCONTROL_DEMO_FECHA_DEFENSA`, por defecto `2026-12-09`, es decir, el martes 08/12) con los servicios reales y un reloj de prueba:
 
-La instalación nueva empieza sin grupos. Prepará una base de demostración separada con una copia autorizada del catálogo, incluidos los grupos y sus horarios, o inicializá el catálogo ficticio de ensayo. La carga de socios elige grupos activos con dos plazas, disciplina activa con precio y el mismo turno de lunes a viernes. Informa los turnos sin cobertura y conserva el catálogo. El grupo de espera tiene cupo 15 y lista vacía. Los socios ya aprobados ocupan sus plazas y la carga completa las faltantes.
+- Sofía, Mateo y Valentina: ingreso por PIN, asistencia a la clase marcada por Recepción y ninguna salida. El cierre de las 00:00 los cierra con «Cierre automático · salida no registrada»; salida real y duración desconocidas, un evento del sistema por socio en Auditoría.
+- Benjamín: misma clase y salida real por PIN a las 09:12 (permanencia 1 h 14 min).
 
-En Windows, con `DB_DATABASE` apuntando a la base de demostración en tu configuración local:
-
-```powershell
-git switch develop
-git pull --ff-only origin develop
-$env:GYMCONTROL_DEMO_DATABASE = 'gymcontrol_demo'
-php artisan demo:inicializar
-```
-
-Para agregar los datos ficticios a la base local existente `gymcontrol`, primero hacé y verificá un respaldo y aplicá las migraciones pendientes de forma explícita. Luego usá el comando que exige la confirmación literal y comprueba tanto la base configurada como `SELECT DATABASE()`:
+En la base local `gymcontrol` (APP_ENV=local), después de respaldarla:
 
 ```powershell
 php artisan demo:cargar-local --confirmar-base=gymcontrol
 ```
 
-Ese comando no migra ni reinicia tablas. Agrega los escenarios una sola vez; si la marca de carga ya existe, conserva los avances de la práctica.
-
-En una instalación nueva, configurá `DB_CONNECTION=mariadb`, la conexión a la base vacía y un `APP_KEY` propio y persistente. Definí `GYMCONTROL_DEMO_ADMIN_PASSWORD` y `GYMCONTROL_DEMO_RECEPTION_PASSWORD` con claves de demo distintas de al menos 12 caracteres. Las cuentas de la muestra usan los correos `admin@gymcontrol.com` y `recep@gymcontrol.com`. La inicialización de demo conserva las cuentas existentes.
-
-El comando de instalación espera la conexión, confirma el nombre real de la base, aplica las migraciones y carga cuentas, disciplinas, membresías, grupos, socios, inscripciones, coberturas y credenciales en ese orden. El catálogo ficticio conserva los grupos existentes y agrega turnos de una hora de 15:00 a 20:00, de lunes a viernes, distribuidos entre las cuatro disciplinas. Si un horario ya está ocupado por otro grupo, la carga informa el conflicto y revierte sus datos ficticios.
-
-El valor de `GYMCONTROL_DEMO_DATABASE` debe coincidir con el nombre de la base que devuelve el servidor. Se admiten `gymcontrol_demo` y `gymcontrol_qa`, con sufijos opcionales separados por guiones bajos. Cambiá el valor del ejemplo para que coincida con tu copia aislada. El seeder prepara parejas habilitado/vencido para los turnos de 15:00 a 19:00, un grupo completo con una persona en espera, y casos de certificado, credencial revocada, socio inactivo, coberturas distintas y permanencias. Eduardo Roy queda fuera de la espera; el registro existente S40 no se modifica. La carga registra una marca al terminar y las ejecuciones siguientes conservan pagos, credenciales y avances.
-
-Si la copia contiene la tanda anterior, respaldá la base de demostración y ejecutá esta acción explícita antes de la carga nueva:
+En una base aislada `gymcontrol_demo` o `gymcontrol_qa…`, con `GYMCONTROL_DEMO_DATABASE` igual al nombre real de la base:
 
 ```powershell
-php artisan db:seed --class=DemoFenixRetirarTandaAnteriorSeeder
-php artisan db:seed --class=DemoFenixDefensaSeeder
+php artisan db:seed --class=GrupoLlenoEnsayoSeeder
 ```
 
-El retiro exige que coincidan DNI y correo de la tanda anterior. Si solo coincide uno, revierte el retiro y pide revisar el conflicto. Conserva los grupos, horarios, cuentas y auditoría. Los registros dependientes de los socios retirados se eliminan por las relaciones de la base. Los archivos privados históricos quedan disponibles para el respaldo.
+Ambas confirman el nombre de la base con `SELECT DATABASE()`, exigen una base sin socios, no migran ni reinician tablas y trabajan en una transacción. La carga registra una marca al terminar: repetirla no duplica datos ni revierte avances.
+
+`php artisan demo:inicializar` (rol `demo-init` de Docker) espera la conexión, confirma la base aislada, aplica las migraciones y ejecuta las dos cargas en ese orden. En una base sin cuentas exige `GYMCONTROL_DEMO_ADMIN_PASSWORD` y `GYMCONTROL_DEMO_RECEPTION_PASSWORD`, distintas y de al menos 12 caracteres.
 
 ### Demostración completa con Docker Compose
 
