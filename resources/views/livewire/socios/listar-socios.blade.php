@@ -47,6 +47,13 @@
                         Se encontraron {{ $socios->total() }} socios.
                     </span>
                 </div>
+                <div class="mt-3 max-w-xs flex flex-col gap-1">
+                    <label for="orden" class="form-label">Ordenar por</label>
+                    <select id="orden" wire:model.live="orden" class="form-input">
+                        <option value="recientes">Alta más reciente</option>
+                        <option value="alfabetico">Apellido y nombre (A–Z)</option>
+                    </select>
+                </div>
             </div>
 
             <ul class="divide-y divide-slate-200 dark:divide-slate-700">

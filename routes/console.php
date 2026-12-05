@@ -1,8 +1,9 @@
 <?php
 
+use App\Models\User;
 use App\Services\CierrePermanenciasService;
-use Database\Seeders\DemoFenixDefensaSeeder;
-use Database\Seeders\DemoFenixInicialSeeder;
+use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\GrupoLlenoEnsayoSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +26,7 @@ Artisan::command('demo:inicializar {--espera=60}', function (): int {
         }
     }
 
-    DemoFenixDefensaSeeder::confirmarBase();
+    GrupoLlenoEnsayoSeeder::confirmarBase();
     if (! config('app.key')) {
         $this->error('Definí APP_KEY antes de inicializar la demostración.');
 
@@ -33,9 +34,20 @@ Artisan::command('demo:inicializar {--espera=60}', function (): int {
     }
 
     $estado = $this->call('migrate', ['--force' => true]);
+    if (! $estado && User::query()->doesntExist()) {
+        $admin = config('gymcontrol-demo.admin_password');
+        $recepcion = config('gymcontrol-demo.reception_password');
+        if (! is_string($admin) || ! is_string($recepcion)
+            || strlen($admin) < 12 || strlen($recepcion) < 12 || $admin === $recepcion) {
+            $this->error('Definí dos contraseñas de demo distintas de al menos 12 caracteres.');
 
-    return $estado ?: $this->call('db:seed', ['--class' => DemoFenixInicialSeeder::class, '--force' => true]);
-})->purpose('Migrar e inicializar la base aislada de demostración');
+            return 1;
+        }
+    }
+    $estado = $estado ?: $this->call('db:seed', ['--class' => DatabaseSeeder::class, '--force' => true]);
+
+    return $estado ?: $this->call('db:seed', ['--class' => GrupoLlenoEnsayoSeeder::class, '--force' => true]);
+})->purpose('Migrar e inicializar la base aislada de demostración con el grupo de ensayo');
 
 Artisan::command('demo:cargar-local {--confirmar-base=}', function (): int {
     $nombreEsperado = 'gymcontrol';
@@ -65,10 +77,10 @@ Artisan::command('demo:cargar-local {--confirmar-base=}', function (): int {
     ]);
 
     return $this->call('db:seed', [
-        '--class' => DemoFenixInicialSeeder::class,
+        '--class' => GrupoLlenoEnsayoSeeder::class,
         '--force' => true,
     ]);
-})->purpose('Cargar datos ficticios en la base local confirmada, sin reiniciarla');
+})->purpose('Cargar el grupo de ensayo en la base local confirmada, sin reiniciarla');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

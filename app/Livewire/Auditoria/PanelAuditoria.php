@@ -248,7 +248,7 @@ class PanelAuditoria extends Component
             ->mapWithKeys(fn (Socio $socio) => [$socio->id => trim($socio->nombre.' '.$socio->apellido)]);
 
         foreach ($eventos as $evento) {
-            $socioId = $socioPorAuditable[$evento->auditable_type][$evento->auditable_id] ?? null;
+            $socioId = $socioPorAuditable[$evento->auditable_type ?? ''][$evento->auditable_id ?? ''] ?? null;
             $evento->setAttribute('socio_relacionado', $socioId ? ($nombres[$socioId] ?? null) : null);
         }
     }

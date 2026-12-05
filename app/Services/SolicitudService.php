@@ -80,7 +80,8 @@ class SolicitudService
         }
 
         $respuesta = trim($respuesta);
-        if ($respuesta === '') {
+        // La observación de una decisión médica es opcional; el resto de las resoluciones la exige.
+        if ($respuesta === '' && $solicitud->tipo !== Solicitud::TIPO_EXCEPCION_MEDICA) {
             throw new DomainException('Debe indicar una observación para resolver la solicitud.');
         }
 
@@ -98,7 +99,7 @@ class SolicitudService
                 $actual->update([
                     'estado' => $decision,
                     'revisado_por' => $duena->id,
-                    'respuesta_duena' => $respuesta,
+                    'respuesta_duena' => $respuesta !== '' ? $respuesta : null,
                     'fecha_decision' => now(),
                     'datos_solicitud' => $actual->tipo === Solicitud::TIPO_EXCEPCION_MEDICA
                         && $decision === Solicitud::ESTADO_APROBADA
@@ -183,7 +184,8 @@ class SolicitudService
                     $solicitud->socio,
                     $decisionMedica,
                     $duena,
-                    $respuesta
+                    $respuesta !== '' ? $respuesta : null,
+                    $solicitud->id
                 );
 
                 return;

@@ -31,10 +31,8 @@ class ListarSocios extends Component
     // Propiedad enlazada al input del buscador
     public $buscar = '';
 
-    // Propiedades preparadas para el futuro ordenamiento
-    public $ordenarPor = 'apellido';
-
-    public $ordenarDireccion = 'asc';
+    // Orden del listado: 'recientes' (alta más reciente arriba) o 'alfabetico' (apellido y nombre).
+    public string $orden = 'recientes';
 
     // Fuerza a Livewire a usar el tema de paginación de Tailwind CSS
     protected $paginationTheme = 'tailwind';
@@ -42,12 +40,16 @@ class ListarSocios extends Component
     // Mantiene el filtro de búsqueda en la URL del navegador
     protected $queryString = [
         'buscar' => ['except' => ''],
-        'ordenarPor' => ['except' => 'apellido'],
-        'ordenarDireccion' => ['except' => 'asc'],
+        'orden' => ['except' => 'recientes'],
     ];
 
     // Reinicia a la página 1 al escribir una nueva búsqueda
     public function updatingBuscar()
+    {
+        $this->resetPage();
+    }
+
+    public function updatingOrden(): void
     {
         $this->resetPage();
     }
@@ -103,9 +105,7 @@ class ListarSocios extends Component
         if ($esDuena) {
             $socios->withExists(['solicitudes as revision_pendiente' => fn ($query) => $query
                 ->where('tipo', Solicitud::TIPO_EXCEPCION_MEDICA)
-                ->where('estado', Solicitud::ESTADO_PENDIENTE)])
-                ->orderByRaw("CASE WHEN decision_medica IS NULL OR decision_medica = 'pendiente' OR revision_pendiente = 1 THEN 1 ELSE 0 END DESC")
-                ->orderByRaw("CASE WHEN decision_medica IS NULL OR decision_medica = 'pendiente' OR revision_pendiente = 1 THEN socios.id ELSE 0 END DESC");
+                ->where('estado', Solicitud::ESTADO_PENDIENTE)]);
         } else {
             $solicitudes = fn ($query) => $query->where('solicitante_id', $usuario->id)
                 ->whereIn('estado', [Solicitud::ESTADO_APROBADA, Solicitud::ESTADO_RECHAZADA])
@@ -114,11 +114,13 @@ class ListarSocios extends Component
                 ->whereNotNull('aprobado_por')->where('aprobado_at', '>=', $desde);
             $socios->withMax(['solicitudes as ultima_resolucion' => $solicitudes], 'fecha_decision')
                 ->withMax(['inscripciones as ultima_aprobacion' => $aprobaciones], 'aprobado_at')
-                ->with(['solicitudes' => $solicitudes])
-                ->orderByRaw('CASE WHEN ultima_aprobacion IS NULL OR ultima_resolucion >= ultima_aprobacion THEN ultima_resolucion ELSE ultima_aprobacion END DESC');
+                ->with(['solicitudes' => $solicitudes]);
         }
 
-        $socios = $socios->orderBy($this->ordenarPor, $this->ordenarDireccion)->orderBy('socios.id')->paginate(10);
+        $socios = ($this->orden === 'alfabetico'
+            ? $socios->orderBy('apellido')->orderBy('nombre')->orderBy('socios.id')
+            : $socios->orderByDesc('fecha_alta')->orderByDesc('socios.id')
+        )->paginate(10);
         $novedades = [];
         $habilitaciones = $socios->getCollection()->mapWithKeys(function (Socio $socio) use ($esDuena) {
             $estado = app(HabilitacionSocioService::class)->evaluar($socio);

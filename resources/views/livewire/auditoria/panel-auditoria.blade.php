@@ -71,9 +71,14 @@
                                     <span class="font-bold">{{ ucfirst(str_replace('_', ' ', $evento->tipo_evento)) }}</span>
                                     <span class="block text-xs text-slate-500">{{ str_replace('_', ' ', $evento->accion) }}</span>
                                 </td>
-                                <td class="custom-table-td">{{ $evento->usuario?->name ?? 'Sistema / terminal' }}</td>
+                                @php($cierreAutomatico = $evento->accion === 'permanencia_cerrada_automaticamente')
+                                <td class="custom-table-td">{{ $evento->usuario?->name ?? (($evento->datos_despues['ejecutado_por'] ?? null) === 'sistema' ? 'Sistema' : 'Sistema / terminal') }}</td>
                                 <td class="custom-table-td">{{ $evento->socio_relacionado ?? '—' }}</td>
                                 <td class="custom-table-td">
+                                    @if($cierreAutomatico)
+                                        <span class="font-bold">{{ \App\Models\Asistencia::MOTIVO_CIERRE_AUTOMATICO }}</span>
+                                        <span class="block text-xs text-slate-500">Salida real: desconocida · Duración: desconocida</span>
+                                    @endif
                                     @if($codigoSeguro){{ ucfirst($codigoSeguro) }}@endif
                                     @if($metodoEvento)<span class="block text-xs text-slate-500">{{ $metodoEvento }}</span>@endif
                                 </td>

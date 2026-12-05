@@ -267,7 +267,7 @@ class RegistroSocioDisciplinasTest extends TestCase
         $member = Socio::sole();
         $before = $member->getAttributes();
         $this->actingAs($this->reception)->get(route('socios.show', $member))->assertOk()
-            ->assertSee('Agregar disciplina o grupo')->assertSee(route('inscripciones.create', ['socio_id' => $member->id]), false);
+            ->assertSee('Inscribir socio')->assertSee(route('inscripciones.create', ['socio_id' => $member->id]), false);
         $component = Livewire::withQueryParams(['socio_id' => $member->id])->test(CrearInscripcion::class)
             ->assertSet('socio_id', $member->id)->set('disciplina_id', $this->functional->disciplina_id)
             ->set('grupo_id', $this->functional->id)->call('guardar')->assertHasNoErrors();

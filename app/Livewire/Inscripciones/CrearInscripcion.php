@@ -146,15 +146,21 @@ class CrearInscripcion extends Component
     public function render()
     {
         $sociosSugeridos = [];
-        if (! $this->socio_id && strlen(trim($this->buscarSocio)) >= 2) {
-            $sociosSugeridos = Socio::where('estado', 'activo')
-                ->where(function ($q) {
-                    $q->where('nombre', 'like', '%'.$this->buscarSocio.'%')
-                        ->orWhere('apellido', 'like', '%'.$this->buscarSocio.'%')
-                        ->orWhere('dni', 'like', '%'.$this->buscarSocio.'%');
-                })
-                ->limit(6)
-                ->get();
+        if (! $this->socio_id && mb_strlen(trim($this->buscarSocio)) >= 2) {
+            // Cada palabra debe coincidir con el nombre, el apellido o el DNI (con o sin puntos).
+            $terminos = preg_split('/[\s,]+/u', trim($this->buscarSocio), -1, PREG_SPLIT_NO_EMPTY);
+            $consulta = Socio::where('estado', 'activo');
+            foreach ($terminos as $termino) {
+                $dni = preg_replace('/\D/', '', $termino);
+                $consulta->where(function ($q) use ($termino, $dni) {
+                    $q->where('nombre', 'like', '%'.$termino.'%')
+                        ->orWhere('apellido', 'like', '%'.$termino.'%');
+                    if ($dni !== '') {
+                        $q->orWhere('dni', 'like', '%'.$dni.'%');
+                    }
+                });
+            }
+            $sociosSugeridos = $consulta->orderByDesc('id')->limit(8)->get();
         }
 
         $disciplinas = Disciplina::where('estado', 'activo')->orderBy('nombre')->get();

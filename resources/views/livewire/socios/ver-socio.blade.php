@@ -31,7 +31,7 @@
             <div class="flex flex-wrap items-center gap-3">
                 @if($socio->estado === 'activo')
                     <a href="{{ route('inscripciones.create', ['socio_id' => $socio->id]) }}" class="btn-primary">
-                        Agregar disciplina o grupo
+                        Inscribir socio
                     </a>
                 @endif
 

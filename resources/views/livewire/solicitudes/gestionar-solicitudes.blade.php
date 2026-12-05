@@ -66,6 +66,24 @@
                 </div>
             </div>
 
+            @if($aptosPorRevisar->isNotEmpty())
+                <div class="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30">
+                    <h3 class="font-black text-slate-900 dark:text-white">Certificados por revisar</h3>
+                    <p class="mt-1 text-xs text-slate-600 dark:text-slate-300">Requieren acción. Abrí cada certificado para aprobarlo o rechazarlo; el más antiguo aparece primero.</p>
+                    <ul class="mt-3 space-y-2">
+                        @foreach($aptosPorRevisar as $apto)
+                            <li wire:key="apto-revision-{{ $apto->id }}" class="flex flex-col gap-2 rounded-xl bg-white p-3 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <span class="font-bold text-slate-900 dark:text-white">{{ $apto->socio?->nombre }} {{ $apto->socio?->apellido }}</span>
+                                    <span class="block text-xs text-slate-500">Presentado {{ $apto->created_at?->format('d/m/Y H:i') }} · Vence {{ $apto->fecha_vencimiento?->format('d/m/Y') }}</span>
+                                </div>
+                                <a href="{{ route('aptos-fisicos.edit', $apto) }}" wire:navigate class="btn-action-edit">Revisar certificado</a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
             <div class="overflow-x-auto">
                 <table class="custom-table min-w-full">
                     <thead>
@@ -102,6 +120,9 @@
                                 <td class="custom-table-td">{{ $solicitud->created_at?->format('d/m/Y H:i') }}</td>
                                 <td class="custom-table-td">
                                     <span class="font-bold">{{ ucfirst($solicitud->estado) }}</span>
+                                    @if($solicitud->estaPendiente() && auth()->user()->esDuena())
+                                        <span class="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-2xs font-bold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">Requiere acción</span>
+                                    @endif
                                     @if($solicitud->fecha_decision)
                                         <span class="mt-1 block text-xs text-slate-500">{{ $solicitud->fecha_decision->format('d/m/Y H:i') }} · {{ $solicitud->revisadoPor?->name }}</span>
                                         @if($solicitud->respuesta_duena)
@@ -178,7 +199,7 @@
                         </div>
                     @endif
 
-                    <label for="respuesta" class="form-label mt-4">Observación de resolución</label>
+                    <label for="respuesta" class="form-label mt-4">Observación de resolución{{ $seleccionada?->tipo === \App\Models\Solicitud::TIPO_EXCEPCION_MEDICA ? ' (opcional)' : '' }}</label>
                     <textarea id="respuesta" wire:model="respuesta" rows="3" maxlength="1000" class="form-input" placeholder="Motivo de aprobación o rechazo"></textarea>
                     @error('respuesta') <span class="mt-1 block text-xs text-rose-600">{{ $message }}</span> @enderror
 

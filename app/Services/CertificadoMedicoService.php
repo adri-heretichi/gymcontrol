@@ -188,7 +188,8 @@ class CertificadoMedicoService
         Socio $socio,
         string $nuevaDecision,
         User $duena,
-        ?string $observacion = null
+        ?string $observacion = null,
+        ?int $solicitudEnCurso = null
     ): Socio {
         Gate::forUser($duena)->authorize('gestionarDecisionMedica', $socio);
 
@@ -204,7 +205,7 @@ class CertificadoMedicoService
         $decisionAnterior = $socio->decision_medica;
 
         return DB::transaction(function () use (
-            $socio, $nuevaDecision, $duena, $observacion, $decisionAnterior
+            $socio, $nuevaDecision, $duena, $observacion, $decisionAnterior, $solicitudEnCurso
         ) {
             $socio->update([
                 'decision_medica' => $nuevaDecision,
@@ -236,8 +237,56 @@ class CertificadoMedicoService
                 userId: $duena->id
             );
 
+            if ($nuevaDecision !== self::ESTADO_PENDIENTE) {
+                $this->cerrarRevisionesPendientes($socio, $nuevaDecision, $duena, $observacion, $solicitudEnCurso);
+            }
+
             return $socio->fresh();
         });
+    }
+
+    /**
+     * Una decisión tomada desde la ficha resuelve también las revisiones médicas
+     * pendientes del socio: salen de Pendientes y quedan en el historial.
+     */
+    private function cerrarRevisionesPendientes(
+        Socio $socio,
+        string $decision,
+        User $duena,
+        ?string $observacion,
+        ?int $solicitudEnCurso
+    ): void {
+        $pendientes = Solicitud::query()
+            ->where('socio_id', $socio->id)
+            ->where('tipo', Solicitud::TIPO_EXCEPCION_MEDICA)
+            ->where('estado', Solicitud::ESTADO_PENDIENTE)
+            ->when($solicitudEnCurso, fn ($q) => $q->whereKeyNot($solicitudEnCurso))
+            ->lockForUpdate()
+            ->get();
+
+        $origen = $solicitudEnCurso ? 'solicitud_'.$solicitudEnCurso : 'ficha_socio';
+        foreach ($pendientes as $solicitud) {
+            $solicitud->update([
+                'estado' => Solicitud::ESTADO_APROBADA,
+                'revisado_por' => $duena->id,
+                'respuesta_duena' => $observacion ? trim($observacion) : null,
+                'fecha_decision' => now(),
+                'datos_solicitud' => [...($solicitud->datos_solicitud ?? []), 'decision_medica' => $decision, 'resuelta_desde' => $origen],
+            ]);
+            Auditoria::registrar(
+                tipoEvento: 'administrativo',
+                accion: 'solicitud_aprobada',
+                entidad: $solicitud,
+                datosAntes: ['estado' => Solicitud::ESTADO_PENDIENTE],
+                datosDespues: [
+                    'tipo' => $solicitud->tipo,
+                    'estado' => Solicitud::ESTADO_APROBADA,
+                    'revisado_por' => $duena->id,
+                    'resuelta_desde' => $origen,
+                ],
+                userId: $duena->id
+            );
+        }
     }
 
     /**

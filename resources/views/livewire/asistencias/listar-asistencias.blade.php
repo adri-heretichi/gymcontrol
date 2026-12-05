@@ -258,6 +258,7 @@
                     <tr class="custom-table-head">
                         <th class="custom-table-th">Socio</th>
                         <th class="custom-table-th">Fecha</th>
+                        <th class="custom-table-th">Clase</th>
                         <th class="custom-table-th">Hora Ingreso</th>
                         <th class="custom-table-th">Salida</th>
                         <th class="custom-table-th">Permanencia</th>
@@ -286,6 +287,15 @@
                             <!-- Fecha -->
                             <td class="custom-table-td">
                                 {{ $asistencia->fecha->format('d/m/Y') }}
+                            </td>
+                            <!-- Clase vinculada a la permanencia -->
+                            <td class="custom-table-td">
+                                @forelse($asistencia->asistenciasClases as $clase)
+                                    <span class="block text-sm font-semibold text-slate-800 dark:text-slate-100">{{ $clase->grupo?->disciplina?->nombre }} · {{ $clase->grupo?->nombre }}</span>
+                                    <span class="block text-2xs text-slate-500">{{ $clase->hora_inicio_programada ? substr($clase->hora_inicio_programada, 0, 5).'–'.substr($clase->hora_fin_programada ?? '', 0, 5) : '' }} · {{ str_replace('_', ' ', ucfirst($clase->estado)) }}</span>
+                                @empty
+                                    <span class="text-xs text-slate-400">Sin clase registrada</span>
+                                @endforelse
                             </td>
                             <!-- Hora Ingreso -->
                             <td class="custom-table-td">
@@ -329,7 +339,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-6 py-12 text-center text-slate-400 dark:text-slate-500 italic">
+                            <td colspan="7" class="px-6 py-12 text-center text-slate-400 dark:text-slate-500 italic">
                                 <div class="flex flex-col items-center justify-center">
                                     <svg class="w-12 h-12 text-slate-300 dark:text-slate-700 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
