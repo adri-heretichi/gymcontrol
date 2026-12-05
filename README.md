@@ -28,7 +28,9 @@ Los grupos admiten hasta 15 inscripciones confirmadas y horarios configurables d
 
 La dueña decide individualmente si el certificado médico es requerido y, cuando corresponde, debe aprobarlo. Cuando se cumplen los requisitos, pulsa **Emitir credenciales** en la ficha. El PIN de seis dígitos y el QR se conservan al vencer o renovar la cuota. **Imprimir Tarjeta** abre el PDF con el QR activo.
 
-Cada grupo admite el ingreso físico desde cinco minutos antes del inicio hasta treinta minutos después, inclusive, con la hora de fin de la clase como límite excluyente. El margen de anticipación está en `ControlAccesoService::ANTICIPACION_INGRESO_MINUTOS`. La asistencia a clase conserva su registro y su tolerancia de puntualidad.
+Cada grupo admite el ingreso físico desde cinco minutos antes del inicio hasta treinta minutos después, inclusive, con la hora de fin de la clase como límite excluyente. El margen de anticipación está en `ControlAccesoService::ANTICIPACION_INGRESO_MINUTOS`. Al confirmar un ingreso autorizado por QR o PIN, la entrada y la asistencia a la clase confirmada se guardan en una misma transacción: no hace falta una segunda marca de Recepción. Abrir el QR solo consulta. El cupo limita nuevas inscripciones, no la asistencia de quien ya está inscripto; quien está solo en lista de espera no genera asistencia. La salida cierra la permanencia sin sumar otra asistencia, y un cierre automático conserva la asistencia. La marca se clasifica como puntual hasta el inicio o dentro de la tolerancia guardada en `configuraciones_gimnasio`; sin tolerancia guardada, queda pendiente de determinar.
+
+En **Asistencias**, Administración filtra por día, mes o rango, disciplina, grupo, día y horario de clase (por ejemplo, «martes 08:00–09:00») y socio, con totales diarios y mensuales, socios distintos y desglose por disciplina, grupo y horario. **Exportar PDF** usa los mismos filtros y exporta todas las filas. **Corregir** abre el registro elegido; Recepción solicita la corrección.
 
 A las 00:00 de Formosa, el programador cierra las permanencias abiertas de días anteriores y recupera las pendientes si estuvo detenido. El historial muestra el momento del cierre y el motivo «Cierre automático · salida no registrada». Las salidas reales registradas conservan su duración. La duración queda desconocida para los cierres automáticos.
 
@@ -163,8 +165,11 @@ La segunda carga es explícita y prepara el único grupo de ensayo: **Kapap Krav
 
 El historial se registra el día anterior a la defensa (`GYMCONTROL_DEMO_FECHA_DEFENSA`, por defecto `2026-12-09`, es decir, el martes 08/12) con los servicios reales y un reloj de prueba:
 
-- Sofía, Mateo y Valentina: ingreso por PIN, asistencia a la clase marcada por Recepción y ninguna salida. El cierre de las 00:00 los cierra con «Cierre automático · salida no registrada»; salida real y duración desconocidas, un evento del sistema por socio en Auditoría.
-- Benjamín: misma clase y salida real por PIN a las 09:12 (permanencia 1 h 14 min).
+- Los 15 socios ingresan por PIN o QR entre las 07:55 y las 08:00; cada ingreso registra su asistencia a la clase.
+- Doce marcan la salida después de clase, entre ellos Benjamín a las 09:12 (permanencia 1 h 14 min).
+- Sofía, Mateo y Valentina no marcan salida. El cierre de las 00:00 los cierra con «Cierre automático · salida no registrada»; siguen presentes en la clase, con salida real y duración desconocidas y un evento del sistema por socio en Auditoría.
+
+Si la base tiene la carga anterior con cuatro presentes, la misma orden agrega solo los once que faltan.
 
 En la base local `gymcontrol` (APP_ENV=local), después de respaldarla:
 

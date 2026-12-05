@@ -7,7 +7,7 @@
                     <h2 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Nuevo Grupo de Clase</h2>
                     <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 font-semibold">Configuración de disciplina, cupos (hasta 15 alumnos) y cronograma de horarios</p>
                 </div>
-                <a href="{{ $volverAMembresias ? route('membresias.index', ['disciplina' => $disciplina_id]) : route('grupos.index') }}" class="btn-secondary" wire:navigate>
+                <a data-gym-volver href="{{ $volverAMembresias ? route('membresias.index', ['disciplina' => $disciplina_id]) : route('grupos.index') }}" class="btn-secondary" wire:navigate>
                     Volver
                 </a>
             </div>
@@ -180,7 +180,7 @@
 
                 <!-- Botones de Acción -->
                 <div class="pt-6 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-3">
-                    <a href="{{ route('grupos.index') }}" class="btn-secondary" wire:navigate>
+                    <a data-gym-volver href="{{ route('grupos.index') }}" class="btn-secondary" wire:navigate>
                         Cancelar
                     </a>
                     <button type="submit" class="btn-primary">

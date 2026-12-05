@@ -131,7 +131,7 @@
 
                 <!-- Botones del Formulario -->
                 <div class="flex items-center justify-end gap-3 pt-6 border-t border-slate-100 dark:border-slate-800">
-                    <a href="{{ route('socios.show', $socio->id) }}" class="btn-secondary">
+                    <a data-gym-volver href="{{ route('socios.show', $socio->id) }}" class="btn-secondary">
                         Cancelar
                     </a>
                     

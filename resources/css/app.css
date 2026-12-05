@@ -105,7 +105,7 @@
     }
 
     .modal-panel {
-        @apply inline-block align-middle bg-white dark:bg-slate-900 rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-slate-100 dark:border-slate-800 max-h-[90vh] flex flex-col;
+        @apply relative z-[60] inline-block sm:mx-auto align-middle bg-white dark:bg-slate-900 rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-slate-100 dark:border-slate-800 max-h-[90vh] flex flex-col;
     }
 
     .modal-header {

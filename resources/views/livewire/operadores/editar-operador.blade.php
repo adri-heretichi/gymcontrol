@@ -2,7 +2,7 @@
     <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
         <!-- Encabezado -->
         <div class="mb-8">
-            <a href="{{ route('operadores.index') }}" class="inline-flex items-center text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300 font-medium transition duration-150 ease-in-out mb-2 group">
+            <a data-gym-volver href="{{ route('operadores.index') }}" class="inline-flex items-center text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300 font-medium transition duration-150 ease-in-out mb-2 group">
                 <svg class="w-4 h-4 mr-1.5 transform group-hover:-translate-x-1 transition-transform duration-150" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
                 </svg>
@@ -62,7 +62,7 @@
 
                 <!-- Botones del Formulario -->
                 <div class="flex items-center justify-end gap-3 pt-6 border-t border-slate-100 dark:border-slate-800">
-                    <a href="{{ route('operadores.index') }}" class="btn-secondary">
+                    <a data-gym-volver href="{{ route('operadores.index') }}" class="btn-secondary">
                         Cancelar
                     </a>
                     

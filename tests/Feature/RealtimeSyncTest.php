@@ -122,6 +122,27 @@ class RealtimeSyncTest extends TestCase
         Event::assertDispatched(GymStateChanged::class, fn ($e) => $this->channel($e) === 'gym.terminal' && $e->resources === ['availability']);
     }
 
+    public function test_reception_signup_and_owner_medical_decision_refresh_both_panels(): void
+    {
+        $this->actingAs($this->reception);
+        $member = $this->member(['dni' => '90000077', 'token' => 'alta-recepcion']);
+        app(RealtimeChanges::class)->flush();
+        // La sola alta llega a «Decisiones médicas pendientes» de la dueña y a los contadores de socios de ambos paneles.
+        Event::assertDispatched(GymStateChanged::class, fn ($e) => $this->channel($e) === 'private-gym.admin' && in_array('medical', $e->resources) && in_array('members', $e->resources));
+        Event::assertDispatched(GymStateChanged::class, fn ($e) => $this->channel($e) === 'private-gym.reception' && in_array('members', $e->resources) && ! in_array('medical', $e->resources));
+
+        $request = app(\App\Services\CertificadoMedicoService::class)->informarRevisionADuena($member, $this->reception);
+        app(RealtimeChanges::class)->flush();
+        Event::fake([GymStateChanged::class]);
+
+        app(\App\Services\CertificadoMedicoService::class)->definirDecision($member, 'requerido', $this->owner);
+        app(RealtimeChanges::class)->flush();
+        $this->assertSame(Solicitud::ESTADO_APROBADA, $request->fresh()->estado);
+        Event::assertDispatched(GymStateChanged::class, fn ($e) => $this->channel($e) === 'private-gym.admin' && in_array('medical', $e->resources) && in_array('requests', $e->resources));
+        Event::assertDispatched(GymStateChanged::class, fn ($e) => $this->channel($e) === 'private-gym.reception.'.$this->reception->id && in_array('requests', $e->resources));
+        Event::assertNotDispatched(GymStateChanged::class, fn ($e) => $this->channel($e) === 'private-gym.reception' && in_array('medical', $e->resources));
+    }
+
     public function test_requests_only_notify_the_owner_and_requesting_receptionist(): void
     {
         $member = $this->member();

@@ -3,6 +3,7 @@
 namespace App\Livewire\AptosFisicos;
 
 use App\Rules\ArchivoCertificadoMedico;
+use App\Livewire\Concerns\ReturnsToGymOrigin;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\AptoFisico;
 use App\Models\Socio;
@@ -13,6 +14,7 @@ use Livewire\WithFileUploads;
 
 class CrearAptoFisico extends Component
 {
+    use ReturnsToGymOrigin;
     use SyncsGymState;
 
     protected array $gymSyncResources = ['medical', 'members'];
@@ -105,7 +107,7 @@ class CrearAptoFisico extends Component
                 : 'Certificado registrado y aprobado por la dueña.'
         );
 
-        return redirect()->route('socios.show', $this->socio->id);
+        return $this->volverDespuesDeGuardar('socios.show', $this->socio->id);
     }
 
     public function render()

@@ -1,7 +1,7 @@
 <div data-gym-sync="requests members groups permissions" @class(['py-8 bg-slate-50 dark:bg-slate-900 min-h-screen' => !$integrado])>
     <div @class(['space-y-6', 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8' => !$integrado])>
         @unless($integrado)
-            <a href="{{ route('dashboard') }}#solicitudes" wire:navigate class="btn-secondary">{{ auth()->user()->esDuena() ? 'Panel Administrativo · Solicitudes' : 'Panel de Recepción · Mis solicitudes' }}</a>
+            <a href="{{ route('dashboard') }}#solicitudes" class="btn-secondary">← {{ auth()->user()->esDuena() ? 'Volver al Panel administrativo' : 'Volver al Panel de recepción' }}</a>
         @endunless
         @if (session()->has('message'))
             <div class="rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-4 text-sm font-bold text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200" role="status">

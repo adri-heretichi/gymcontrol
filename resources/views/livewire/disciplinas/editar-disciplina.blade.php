@@ -7,7 +7,7 @@
                     <h2 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Editar Disciplina</h2>
                     <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 font-semibold">Modificar datos de '{{ $disciplina->nombre }}'</p>
                 </div>
-                <a href="{{ $volverAMembresias ? route('membresias.index', ['disciplina' => $disciplina->id]) : route('disciplinas.index') }}" class="btn-secondary" wire:navigate>
+                <a data-gym-volver href="{{ $volverAMembresias ? route('membresias.index', ['disciplina' => $disciplina->id]) : route('disciplinas.index') }}" class="btn-secondary" wire:navigate>
                     Volver
                 </a>
             </div>
@@ -79,7 +79,7 @@
 
                 <!-- Botones de Acción -->
                 <div class="pt-6 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-3">
-                    <a href="{{ $volverAMembresias ? route('membresias.index', ['disciplina' => $disciplina->id]) : route('disciplinas.index') }}" class="btn-secondary" wire:navigate>
+                    <a data-gym-volver href="{{ $volverAMembresias ? route('membresias.index', ['disciplina' => $disciplina->id]) : route('disciplinas.index') }}" class="btn-secondary" wire:navigate>
                         Cancelar
                     </a>
                     <button type="submit" class="btn-primary">

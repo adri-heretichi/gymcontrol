@@ -372,6 +372,15 @@ class ControlAccesoService
                 'operador_ingreso_id' => $operadorId,
             ]);
 
+            // La asistencia a la clase confirmada se guarda en la misma transacción que la entrada.
+            $resultado['asistencia_clase'] = app(AsistenciaClaseService::class)->registrarDesdeIngreso(
+                $asistencia,
+                Grupo::with('horarios')->findOrFail((int) $resultado['actividad']['grupo_id']),
+                $resultado['horario'],
+                $momento,
+                $operadorId,
+                $this->metodoAsistencia($metodo, $origen)
+            );
             $resultado['asistencia'] = $asistencia;
             $resultado['mensaje'] = 'Acceso autorizado.';
             $this->auditarAcceso($resultado, $metodo, $grupoId, $operadorId, $socio, $origen);
@@ -461,10 +470,12 @@ class ControlAccesoService
                 'asistencia' => $asistencia,
                 'minutos_permanencia' => $asistencia->tiempo_permanencia,
             ];
+            // La salida no suma otra asistencia: solo informa la clase a la que se vinculó el ingreso.
+            $grupoDeLaClase = $asistencia->asistenciasClases()->value('asistencias_clases.grupo_id');
             $this->auditarAcceso(
                 $resultado,
                 'salida',
-                null,
+                $grupoDeLaClase !== null ? (int) $grupoDeLaClase : null,
                 $operadorId,
                 $socioBloqueado,
                 $metodoSalida,
@@ -937,11 +948,13 @@ class ControlAccesoService
             datosDespues: [
                 'resultado' => $resultado['codigo'],
                 'metodo' => $metodo,
+                'origen' => $origen,
                 'grupo_id' => $grupoId,
                 'disciplina_id' => is_array($actividad) && isset($actividad['disciplina_id'])
                     ? (int) $actividad['disciplina_id']
                     : null,
                 'asistencia_id' => $resultado['asistencia']?->id,
+                'asistencia_clase_id' => ($resultado['asistencia_clase'] ?? null)?->id,
                 'operador_id' => $operadorId,
             ],
             userId: $operadorId

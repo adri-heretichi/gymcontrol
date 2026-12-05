@@ -2,12 +2,14 @@
 
 namespace App\Livewire\Membresias;
 
+use App\Livewire\Concerns\ReturnsToGymOrigin;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Membresia;
 use Livewire\Component;
 
 class EditarMembresia extends Component
 {
+    use ReturnsToGymOrigin;
     use SyncsGymState;
 
     protected array $gymSyncResources = ['groups'];
@@ -85,7 +87,7 @@ class EditarMembresia extends Component
 
         session()->flash('message', 'Plan de membresía actualizado correctamente.');
 
-        return redirect()->route('membresias.index');
+        return $this->volverDespuesDeGuardar('membresias.index');
     }
 
     public function render()

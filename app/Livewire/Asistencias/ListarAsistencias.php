@@ -6,15 +6,15 @@ use App\Support\ReglasCorreccion;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Asistencia;
 use App\Models\AsistenciaClase;
-use App\Models\ConfiguracionGimnasio;
+use App\Models\Disciplina;
 use App\Models\Grupo;
 use App\Services\AsistenciaClaseService;
 use App\Services\ControlAccesoService;
 use App\Services\SolicitudService;
+use App\Support\FiltroAsistencias;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -27,12 +27,26 @@ class ListarAsistencias extends Component
 
     use WithPagination;
 
-    // Filtros de búsqueda
+    // Filtros: los mismos que usa el PDF (App\Support\FiltroAsistencias).
     public $search = '';
+
+    /** dia | mes | rango */
+    public string $periodo = 'mes';
+
+    public string $dia = '';
+
+    public string $mes = '';
 
     public $fechaDesde = '';
 
     public $fechaHasta = '';
+
+    public string $disciplina = '';
+
+    public string $grupo = '';
+
+    /** "diaIso|HH:MM:SS", por ejemplo "2|08:00:00" para martes 08:00–09:00. */
+    public string $franja = '';
 
     public $estado = 'todos'; // 'todos', 'en_sala', 'finalizados'
 
@@ -52,6 +66,9 @@ class ListarAsistencias extends Component
     public $hora_salida = '';
 
     public $socioNombre = '';
+
+    /** Datos de solo lectura del registro que se está corrigiendo o cuya corrección se solicita. */
+    public array $registroSeleccionado = [];
 
     public bool $showClassEditModal = false;
 
@@ -79,8 +96,6 @@ class ListarAsistencias extends Component
 
     public string $mensajeCorreccion = '';
 
-    public string $toleranciaTardanzaMinutos = '';
-
     public string $tipoCorreccion = '';
 
     public ?int $registroCorreccionId = null;
@@ -102,37 +117,88 @@ class ListarAsistencias extends Component
 
     protected $queryString = [
         'search' => ['except' => ''],
+        'periodo' => ['except' => 'mes'],
+        'dia' => ['except' => ''],
+        'mes' => ['except' => ''],
         'fechaDesde' => ['except' => ''],
         'fechaHasta' => ['except' => ''],
+        'disciplina' => ['except' => ''],
+        'grupo' => ['except' => ''],
+        'franja' => ['except' => ''],
         'estado' => ['except' => 'todos'],
+        'estadoClase' => ['except' => 'todos'],
     ];
 
-    public function updatingSearch()
+    /**
+     * Cualquier cambio de filtro vuelve a la primera página de ambos listados.
+     */
+    public function updating($propiedad): void
     {
+        if (in_array($propiedad, ['search', 'periodo', 'dia', 'mes', 'fechaDesde', 'fechaHasta', 'disciplina', 'grupo', 'franja', 'estado', 'estadoClase'], true)) {
+            $this->resetPage();
+            $this->resetPage('clasesPage');
+        }
+    }
+
+    public function updatedDia(): void
+    {
+        $this->periodo = 'dia';
+    }
+
+    public function updatedMes(): void
+    {
+        $this->periodo = 'mes';
+    }
+
+    public function updatedFechaDesde(): void
+    {
+        $this->periodo = 'rango';
+    }
+
+    public function updatedFechaHasta(): void
+    {
+        $this->periodo = 'rango';
+    }
+
+    public function updatedDisciplina(): void
+    {
+        $this->grupo = '';
+        $this->franja = '';
+    }
+
+    public function updatedGrupo(): void
+    {
+        if ($this->franja !== '' && ! array_key_exists($this->franja, $this->filtro()->opcionesFranja())) {
+            $this->franja = '';
+        }
+    }
+
+    public function limpiarFiltros(): void
+    {
+        $this->reset(['search', 'dia', 'fechaDesde', 'fechaHasta', 'disciplina', 'grupo', 'franja', 'estado', 'estadoClase']);
+        $hoy = Carbon::now(config('app.timezone'));
+        $this->periodo = 'mes';
+        $this->mes = $hoy->format('Y-m');
+        $this->dia = $hoy->format('Y-m-d');
         $this->resetPage();
         $this->resetPage('clasesPage');
     }
 
-    public function updatingFechaDesde()
+    public function filtro(): FiltroAsistencias
     {
-        $this->resetPage();
-        $this->resetPage('clasesPage');
-    }
-
-    public function updatingFechaHasta()
-    {
-        $this->resetPage();
-        $this->resetPage('clasesPage');
-    }
-
-    public function updatingEstado()
-    {
-        $this->resetPage();
-    }
-
-    public function updatingEstadoClase(): void
-    {
-        $this->resetPage('clasesPage');
+        return new FiltroAsistencias(
+            periodo: in_array($this->periodo, ['dia', 'mes', 'rango'], true) ? $this->periodo : 'mes',
+            dia: (string) $this->dia,
+            mes: (string) $this->mes,
+            fechaDesde: (string) $this->fechaDesde,
+            fechaHasta: (string) $this->fechaHasta,
+            disciplina: ctype_digit((string) $this->disciplina) ? (string) $this->disciplina : '',
+            grupo: ctype_digit((string) $this->grupo) ? (string) $this->grupo : '',
+            franja: (string) $this->franja,
+            search: trim((string) $this->search),
+            estado: (string) $this->estado,
+            estadoClase: (string) $this->estadoClase,
+        );
     }
 
     #[On('gym-realtime-updated')]
@@ -145,7 +211,9 @@ class ListarAsistencias extends Component
         }
         Gate::authorize('controlar-acceso');
 
-        $this->toleranciaTardanzaMinutos = (string) (ConfiguracionGimnasio::query()->find(1)?->tolerancia_tardanza_minutos ?? '');
+        $hoy = Carbon::now(config('app.timezone'));
+        $this->mes = $this->mes !== '' ? $this->mes : $hoy->format('Y-m');
+        $this->dia = $this->dia !== '' ? $this->dia : $hoy->format('Y-m-d');
         $this->cargarClima();
     }
 
@@ -212,10 +280,16 @@ class ListarAsistencias extends Component
         }
     }
 
-    public function edit(Asistencia $asistencia)
+    /**
+     * Abre la corrección del ingreso físico seleccionado (recibe su id o el modelo).
+     */
+    public function edit($asistencia)
     {
         Gate::authorize('gestionar-asistencias');
+        $asistencia = Asistencia::with(['socio', 'asistenciasClases.grupo.disciplina', 'asistenciasClases.franja'])
+            ->findOrFail($asistencia instanceof Asistencia ? $asistencia->id : (int) $asistencia);
 
+        $this->closeClassEdit();
         $this->editingId = $asistencia->id;
         $this->fecha = $asistencia->fecha->format('Y-m-d');
         $this->hora_ingreso = $asistencia->hora_ingreso;
@@ -224,14 +298,16 @@ class ListarAsistencias extends Component
             : '';
         $this->hora_salida = $asistencia->hora_salida;
         $this->socioNombre = $asistencia->socio->nombre.' '.$asistencia->socio->apellido;
+        $this->registroSeleccionado = $this->detallePermanencia($asistencia);
         $this->prepararCorreccion($asistencia->fecha);
+        $this->resetValidation();
         $this->showEditModal = true;
     }
 
     public function closeEdit()
     {
         $this->showEditModal = false;
-        $this->reset(['editingId', 'fecha', 'hora_ingreso', 'fecha_salida', 'hora_salida', 'socioNombre']);
+        $this->reset(['editingId', 'fecha', 'hora_ingreso', 'fecha_salida', 'hora_salida', 'socioNombre', 'registroSeleccionado']);
         $this->prepararCorreccion(null);
         $this->resetValidation();
     }
@@ -263,7 +339,7 @@ class ListarAsistencias extends Component
         );
 
         $this->showEditModal = false;
-        $this->reset(['editingId', 'fecha', 'hora_ingreso', 'fecha_salida', 'hora_salida', 'socioNombre']);
+        $this->reset(['editingId', 'fecha', 'hora_ingreso', 'fecha_salida', 'hora_salida', 'socioNombre', 'registroSeleccionado']);
         $this->prepararCorreccion(null);
         session()->flash('message', 'Permanencia corregida y auditada.');
     }
@@ -295,23 +371,6 @@ class ListarAsistencias extends Component
         $this->mensajeClase = $resultado['mensaje'];
     }
 
-    public function guardarTolerancia(): void
-    {
-        Gate::authorize('gestionar-asistencias');
-        $valor = trim($this->toleranciaTardanzaMinutos);
-        $validated = Validator::make(
-            ['toleranciaTardanzaMinutos' => $valor === '' ? null : $valor],
-            ['toleranciaTardanzaMinutos' => 'nullable|integer|min:0|max:1440']
-        )->validate();
-        app(AsistenciaClaseService::class)->guardarTolerancia(
-            ($validated['toleranciaTardanzaMinutos'] ?? '') === ''
-                ? null
-                : (int) $validated['toleranciaTardanzaMinutos'],
-            auth()->user()
-        );
-        session()->flash('message', 'Configuración de tardanza actualizada.');
-    }
-
     public function confirmarAusencias(int $grupoId, string $horaInicio): void
     {
         Gate::authorize('gestionar-asistencias');
@@ -328,33 +387,52 @@ class ListarAsistencias extends Component
     public function editarAsistenciaClase(int $asistenciaClaseId): void
     {
         Gate::authorize('gestionar-asistencias');
-        $registro = AsistenciaClase::findOrFail($asistenciaClaseId);
+        $registro = AsistenciaClase::with(['socio', 'grupo.disciplina', 'franja', 'asistenciaFisica'])
+            ->findOrFail($asistenciaClaseId);
+        $this->closeEdit();
         $this->editingClassId = $registro->id;
         $this->classAttendanceStatus = $registro->estado;
         $this->classAttendanceTime = $registro->hora_marcado;
+        $this->registroSeleccionado = $this->detalleClase($registro);
         $this->prepararCorreccion($registro->fecha);
+        $this->resetValidation();
         $this->showClassEditModal = true;
     }
 
+    public function closeClassEdit(): void
+    {
+        $this->showClassEditModal = false;
+        $this->reset(['editingClassId', 'classAttendanceTime', 'registroSeleccionado']);
+        $this->classAttendanceStatus = AsistenciaClaseService::ESTADO_PUNTUAL;
+        $this->prepararCorreccion(null);
+        $this->resetValidation();
+    }
+
+    /**
+     * Corrige solo la marca de clase (estado y hora de presentación). La entrada y la
+     * salida físicas se corrigen aparte, desde el historial general.
+     */
     public function guardarCorreccionClase(): void
     {
         Gate::authorize('gestionar-asistencias');
         $this->validate([
             'classAttendanceStatus' => 'required|in:puntual,tarde,pendiente,ausencia_confirmada,ausente_justificado,cancelado',
-            'classAttendanceTime' => 'nullable|date_format:H:i:s',
+            'classAttendanceTime' => 'nullable|date_format:H:i:s,H:i',
         ]);
+        $hora = $this->classAttendanceTime ?: null;
+        if ($hora !== null && strlen($hora) === 5) {
+            $hora .= ':00';
+        }
         $registro = AsistenciaClase::findOrFail($this->editingClassId);
         app(AsistenciaClaseService::class)->corregirAsistencia(
             $registro,
             $this->classAttendanceStatus,
-            $this->classAttendanceTime,
+            $hora,
             auth()->user(),
             $this->motivoCorreccion,
             $this->confirmoCorreccionAntigua
         );
-        $this->showClassEditModal = false;
-        $this->reset(['editingClassId', 'classAttendanceTime']);
-        $this->prepararCorreccion(null);
+        $this->closeClassEdit();
         session()->flash('message', 'Asistencia a clase corregida y auditada.');
     }
 
@@ -373,7 +451,7 @@ class ListarAsistencias extends Component
             $validated['descripcion']
         );
         $this->mensajeCorreccion = 'La solicitud de corrección fue enviada a la dueña.';
-        $this->reset(['tipoCorreccion', 'registroCorreccionId', 'descripcionCorreccion']);
+        $this->reset(['tipoCorreccion', 'registroCorreccionId', 'descripcionCorreccion', 'registroSeleccionado']);
     }
 
     public function enviarSolicitudCorreccion(): void
@@ -393,77 +471,93 @@ class ListarAsistencias extends Component
     {
         Gate::authorize('crear-solicitud');
         abort_unless(in_array($tipo, ['permanencia', 'clase'], true), 404);
+        $this->registroSeleccionado = $tipo === 'permanencia'
+            ? $this->detallePermanencia(Asistencia::with(['socio', 'asistenciasClases.grupo.disciplina', 'asistenciasClases.franja'])->findOrFail($registroId))
+            : $this->detalleClase(AsistenciaClase::with(['socio', 'grupo.disciplina', 'franja', 'asistenciaFisica'])->findOrFail($registroId));
         $this->tipoCorreccion = $tipo;
         $this->registroCorreccionId = $registroId;
         $this->descripcionCorreccion = '';
+        $this->mensajeCorreccion = '';
+        $this->resetValidation();
+    }
+
+    public function cancelarSolicitudCorreccion(): void
+    {
+        $this->reset(['tipoCorreccion', 'registroCorreccionId', 'descripcionCorreccion', 'registroSeleccionado']);
+        $this->resetValidation();
     }
 
     public function render()
     {
-        $query = Asistencia::query()->with(['socio', 'asistenciasClases.grupo.disciplina']);
-
-        // Filtro por búsqueda de socio (Nombre, Apellido o DNI)
-        if (! empty($this->search)) {
-            $query->whereHas('socio', function ($q) {
-                $q->where('nombre', 'like', '%'.$this->search.'%')
-                    ->orWhere('apellido', 'like', '%'.$this->search.'%')
-                    ->orWhere('dni', 'like', '%'.$this->search.'%');
-            });
-        }
-
-        // Filtro por fecha desde
-        if (! empty($this->fechaDesde)) {
-            $query->whereDate('fecha', '>=', $this->fechaDesde);
-        }
-
-        // Filtro por fecha hasta
-        if (! empty($this->fechaHasta)) {
-            $query->whereDate('fecha', '<=', $this->fechaHasta);
-        }
-
-        // Filtro por estado
-        if ($this->estado === 'en_sala') {
-            $query->abierta();
-        } elseif ($this->estado === 'finalizados') {
-            $query->cerrada();
-        }
-
-        // Ordenar cronológicamente descendente
-        $query->orderBy('fecha', 'desc')
-            ->orderBy('hora_ingreso', 'desc');
+        $filtro = $this->filtro();
+        $errorFiltro = $filtro->error();
+        $sinResultados = fn ($consulta) => $errorFiltro ? $consulta->whereRaw('1 = 0') : $consulta;
 
         return view('livewire.asistencias.listar-asistencias', [
-            'asistencias' => $query->paginate(10),
+            'asistencias' => $sinResultados($filtro->permanencias())->paginate(10),
             'permanenciasAbiertas' => Asistencia::query()
-                ->with(['socio.inscripciones.grupo.disciplina'])
+                ->with(['socio.inscripciones.grupo.disciplina', 'asistenciasClases.grupo.disciplina'])
                 ->abierta()
                 ->orderByDesc('fecha')
                 ->orderByDesc('hora_ingreso')
                 ->limit(30)
                 ->get(),
-            'asistenciasClases' => AsistenciaClase::query()
-                ->with(['socio', 'grupo.disciplina', 'marcadoPor', 'franja'])
-                ->when($this->search !== '', function ($classQuery) {
-                    $classQuery->whereHas('socio', function ($socioQuery) {
-                        $socioQuery->where('nombre', 'like', '%'.$this->search.'%')
-                            ->orWhere('apellido', 'like', '%'.$this->search.'%')
-                            ->orWhere('dni', 'like', '%'.$this->search.'%');
-                    });
-                })
-                ->when($this->fechaDesde !== '', fn ($classQuery) => $classQuery->whereDate('fecha', '>=', $this->fechaDesde))
-                ->when($this->fechaHasta !== '', fn ($classQuery) => $classQuery->whereDate('fecha', '<=', $this->fechaHasta))
-                ->when($this->estadoClase !== 'todos', fn ($classQuery) => $classQuery->where('estado', $this->estadoClase))
-                ->orderByDesc('fecha')
-                ->orderByDesc('hora_inicio_programada')
-                ->paginate(20, ['*'], 'clasesPage'),
-            'gruposActivos' => Grupo::query()
+            'asistenciasClases' => $sinResultados($filtro->clases())->paginate(20, ['*'], 'clasesPage'),
+            'resumen' => $errorFiltro ? null : $filtro->resumen(),
+            'errorFiltro' => $errorFiltro,
+            'filtroAplicado' => $filtro,
+            'disciplinas' => Disciplina::query()->orderBy('nombre')->get(['id', 'nombre']),
+            'gruposFiltro' => Grupo::query()
                 ->with('disciplina')
+                ->when($this->disciplina !== '', fn ($q) => $q->where('disciplina_id', $this->disciplina))
+                ->orderBy('nombre')
+                ->get(),
+            'opcionesFranja' => $filtro->opcionesFranja(),
+            'gruposActivos' => Grupo::query()
+                ->with(['disciplina', 'horarios'])
                 ->where('estado', 'activo')
                 ->orderBy('nombre')
                 ->get(),
-            'toleranciaConfigurada' => ConfiguracionGimnasio::query()
-                ->find(1)?->tolerancia_tardanza_minutos,
         ])->layout('layouts.app');
+    }
+
+    /** @return array<string, string> */
+    private function detallePermanencia(Asistencia $asistencia): array
+    {
+        $clases = $asistencia->asistenciasClases;
+
+        return [
+            'tipo' => 'Ingreso físico',
+            'socio' => $asistencia->socio->nombre.' '.$asistencia->socio->apellido.' · DNI '.$asistencia->socio->dni,
+            'fecha' => $asistencia->fecha->format('d/m/Y'),
+            'clase' => $clases->isEmpty()
+                ? 'Grupo no registrado'
+                : $clases->map(fn (AsistenciaClase $c) => ($c->grupo?->disciplina?->nombre ?? '').' · '.($c->grupo?->nombre ?? 'Grupo no registrado')
+                    .' · '.(new FiltroAsistencias)->etiquetaHorarioDeMarca($c))->implode(' / '),
+            'entrada' => substr((string) $asistencia->hora_ingreso, 0, 8),
+            'salida' => $asistencia->cierre_automatico_at
+                ? Asistencia::MOTIVO_CIERRE_AUTOMATICO
+                : ($asistencia->hora_salida ? ($asistencia->fecha_salida ?? $asistencia->fecha)->format('d/m/Y').' '.$asistencia->hora_salida : 'En sala'),
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function detalleClase(AsistenciaClase $registro): array
+    {
+        $fisica = $registro->asistenciaFisica;
+
+        return [
+            'tipo' => 'Asistencia a clase',
+            'socio' => $registro->socio->nombre.' '.$registro->socio->apellido.' · DNI '.$registro->socio->dni,
+            'fecha' => $registro->fecha->format('d/m/Y'),
+            'clase' => ($registro->grupo?->disciplina?->nombre ?? '').' · '.($registro->grupo?->nombre ?? 'Grupo no registrado')
+                .' · '.(new FiltroAsistencias)->etiquetaHorarioDeMarca($registro),
+            'estado' => FiltroAsistencias::etiquetaEstado($registro->estado),
+            'entrada' => $fisica ? substr((string) $fisica->hora_ingreso, 0, 8) : 'Sin ingreso vinculado',
+            'salida' => ! $fisica ? '—' : ($fisica->cierre_automatico_at
+                ? Asistencia::MOTIVO_CIERRE_AUTOMATICO
+                : ($fisica->hora_salida ?? 'En sala')),
+        ];
     }
 
     private function prepararCorreccion($fecha): void

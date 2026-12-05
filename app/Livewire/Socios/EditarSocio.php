@@ -3,6 +3,7 @@
 namespace App\Livewire\Socios;
 
 use App\Support\ReglasSocio;
+use App\Livewire\Concerns\ReturnsToGymOrigin;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Auditoria;
 use App\Models\Socio;
@@ -11,6 +12,7 @@ use Livewire\Component;
 
 class EditarSocio extends Component
 {
+    use ReturnsToGymOrigin;
     use SyncsGymState;
 
     protected array $gymSyncResources = ['members', 'groups'];
@@ -153,7 +155,7 @@ class EditarSocio extends Component
         // Redireccionamos a la ficha del socio con un mensaje flash
         session()->flash('mensaje', 'Socio actualizado correctamente.');
 
-        return redirect()->route('socios.show', $this->socio->id);
+        return $this->volverDespuesDeGuardar('socios.show', $this->socio->id);
     }
 
     public function render()

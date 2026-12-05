@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Grupos;
 
+use App\Livewire\Concerns\ReturnsToGymOrigin;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Auditoria;
 use App\Models\Disciplina;
@@ -13,6 +14,7 @@ use Livewire\Component;
 
 class EditarGrupo extends Component
 {
+    use ReturnsToGymOrigin;
     use SyncsGymState;
 
     protected array $gymSyncResources = ['groups'];
@@ -229,10 +231,10 @@ class EditarGrupo extends Component
 
         session()->flash('message', "Grupo '{$this->grupo->nombre}' actualizado exitosamente.");
         if ($this->volverAMembresias) {
-            return redirect()->route('membresias.index', ['disciplina' => $this->disciplina_id]);
+            return $this->volverDespuesDeGuardar('membresias.index', ['disciplina' => $this->disciplina_id]);
         }
 
-        return redirect()->route('grupos.index');
+        return $this->volverDespuesDeGuardar('grupos.index');
     }
 
     public function render()
