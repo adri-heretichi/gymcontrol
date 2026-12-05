@@ -328,6 +328,7 @@ class NucleoFuncionalControlAccesoTest extends TestCase
 
         Http::fake();
         Livewire::test(\App\Livewire\TerminalAcceso::class)
+            ->call('seleccionarOperacion', 'ingreso')
             ->set('pin', $this->socio->pin)
             ->call('procesar')
             ->assertSee('No habilitado. Consultar con la dueña.')
@@ -444,6 +445,7 @@ class NucleoFuncionalControlAccesoTest extends TestCase
         ] as $hora => $motivo) {
             Carbon::setTestNow($this->momento->copy()->setTimeFromTimeString($hora));
             $terminal = Livewire::test(\App\Livewire\TerminalAcceso::class)
+                ->call('seleccionarOperacion', 'ingreso')
                 ->set('pin', $this->socio->pin)->call('procesar')
                 ->assertSet('estadoAcceso', $motivo === null ? 'exito' : 'error');
             if ($motivo !== null) {
@@ -514,6 +516,7 @@ class NucleoFuncionalControlAccesoTest extends TestCase
         Asistencia::query()->delete();
         Http::fake();
         Livewire::test(\App\Livewire\TerminalAcceso::class)
+            ->call('seleccionarOperacion', 'ingreso')
             ->set('pin', $this->socio->pin)->call('procesar')
             ->assertSee('Funcional tarde')->assertSee('Otro turno')
             ->set('grupoSeleccionado', $otro->id)
@@ -890,6 +893,7 @@ class NucleoFuncionalControlAccesoTest extends TestCase
         Http::fake();
 
         $component = Livewire::test(\App\Livewire\TerminalAcceso::class)
+            ->call('seleccionarOperacion', 'ingreso')
             ->set('pin', '12345')
             ->call('procesar')
             ->assertHasErrors(['pin'])
@@ -908,12 +912,182 @@ class NucleoFuncionalControlAccesoTest extends TestCase
         $this->assertSame(1, Asistencia::where('socio_id', $this->socio->id)->count());
     }
 
+    public function test_terminal_registers_pin_entry_and_exit_with_the_same_credential(): void
+    {
+        Http::fake();
+        $terminal = Livewire::test(\App\Livewire\TerminalAcceso::class)
+            ->assertSee('Registrar ingreso')
+            ->assertSee('Registrar salida')
+            ->call('seleccionarOperacion', 'ingreso')
+            ->set('pin', $this->socio->pin)
+            ->call('procesar')
+            ->assertSet('estadoAcceso', 'exito');
+
+        $asistencia = Asistencia::where('socio_id', $this->socio->id)->sole();
+        $terminal->call('resetState')
+            ->call('seleccionarOperacion', 'ingreso')
+            ->set('pin', $this->socio->pin)
+            ->call('procesar')
+            ->assertSet('estadoAcceso', 'error')
+            ->assertSee('Ya existe un ingreso abierto para este socio.');
+        $this->assertSame(1, Asistencia::where('socio_id', $this->socio->id)->count());
+
+        Carbon::setTestNow($this->momento->copy()->addMinutes(25));
+        $terminal->call('resetState')
+            ->call('seleccionarOperacion', 'salida')
+            ->set('pin', $this->socio->pin)
+            ->call('procesar')
+            ->assertSet('estadoAcceso', 'salida')
+            ->assertSet('minutosPermanencia', 25)
+            ->assertSet('salidaRegistradaEn', '09/11/2026 18:55:00')
+            ->assertSee('Salida registrada')
+            ->assertSee('09/11/2026 18:55:00')
+            ->assertSee('25 minutos');
+
+        $cerrada = $asistencia->fresh();
+        $this->assertSame('pin_terminal', $cerrada->metodo_acceso);
+        $this->assertSame('pin_terminal', $cerrada->metodo_salida);
+        $this->assertSame($this->momento->toDateString(), $cerrada->fecha_salida->toDateString());
+        $this->assertSame('18:55:00', $cerrada->hora_salida);
+        $this->assertSame(25, $cerrada->tiempo_permanencia);
+        $this->assertDatabaseHas('intentos_credencial', [
+            'metodo' => 'pin',
+            'canal' => 'terminal',
+            'codigo' => 'salida_registrada',
+        ]);
+        $auditoriaSalida = Auditoria::where('tipo_evento', 'acceso')->latest('id')->firstOrFail();
+        $this->assertSame('salida', $auditoriaSalida->datos_despues['metodo']);
+        $this->assertSame('salida_registrada', $auditoriaSalida->datos_despues['resultado']);
+    }
+
+    public function test_terminal_reports_exit_without_open_entry_and_does_not_create_movement(): void
+    {
+        Http::fake();
+        Livewire::test(\App\Livewire\TerminalAcceso::class)
+            ->call('seleccionarOperacion', 'salida')
+            ->set('pin', $this->socio->pin)
+            ->call('procesar')
+            ->assertSet('estadoAcceso', 'error')
+            ->assertSee('Salida no registrada')
+            ->assertSee('No hay un ingreso abierto para registrar la salida.');
+
+        $this->assertDatabaseCount('asistencias', 0);
+        $this->assertDatabaseHas('intentos_credencial', [
+            'metodo' => 'pin',
+            'canal' => 'terminal',
+            'codigo' => 'sin_ingreso_abierto',
+        ]);
+    }
+
+    public function test_terminal_exit_ignores_expired_coverage_medical_change_and_finished_class(): void
+    {
+        $entrada = $this->control->registrarIngreso(
+            $this->socio->pin,
+            ControlAccesoService::METODO_PIN,
+            $this->grupo->id,
+            null,
+            $this->momento
+        );
+        $this->assertTrue($entrada['autorizado']);
+        $this->cobertura->update([
+            'fecha_inicio_cobertura' => '2026-10-01',
+            'fecha_fin_cobertura' => '2026-11-08',
+        ]);
+        $this->socio->update(['decision_medica' => 'requerido']);
+        Carbon::setTestNow($this->momento->copy()->setTime(20, 30));
+        Http::fake();
+
+        Livewire::test(\App\Livewire\TerminalAcceso::class)
+            ->call('seleccionarOperacion', 'salida')
+            ->set('pin', $this->socio->pin)
+            ->call('procesar')
+            ->assertSet('estadoAcceso', 'salida')
+            ->assertSet('minutosPermanencia', 120);
+
+        $this->assertSame(120, $entrada['asistencia']->fresh()->tiempo_permanencia);
+        $this->assertSame('20:30:00', $entrada['asistencia']->fresh()->hora_salida);
+    }
+
+    public function test_terminal_allows_reentry_after_pin_exit_when_entry_rules_still_pass(): void
+    {
+        Carbon::setTestNow($this->momento->copy()->setTime(18, 10));
+        Http::fake();
+        $terminal = Livewire::test(\App\Livewire\TerminalAcceso::class)
+            ->call('seleccionarOperacion', 'ingreso')
+            ->set('pin', $this->socio->pin)
+            ->call('procesar')
+            ->assertSet('estadoAcceso', 'exito');
+
+        Carbon::setTestNow($this->momento->copy()->setTime(18, 15));
+        $terminal->call('resetState')
+            ->call('seleccionarOperacion', 'salida')
+            ->set('pin', $this->socio->pin)
+            ->call('procesar')
+            ->assertSet('estadoAcceso', 'salida');
+
+        Carbon::setTestNow($this->momento->copy()->setTime(18, 20));
+        $terminal->call('resetState')
+            ->call('seleccionarOperacion', 'ingreso')
+            ->set('pin', $this->socio->pin)
+            ->call('procesar')
+            ->assertSet('estadoAcceso', 'exito');
+
+        $this->assertSame(2, Asistencia::where('socio_id', $this->socio->id)->count());
+        $this->assertSame(1, Asistencia::where('socio_id', $this->socio->id)->abierta()->count());
+    }
+
+    public function test_terminal_pin_exit_closes_qr_and_reception_entries(): void
+    {
+        Http::fake();
+        Carbon::setTestNow($this->momento->copy()->setTime(18, 10));
+        $qrEntry = $this->control->registrarIngreso(
+            $this->socio->qr_token,
+            ControlAccesoService::METODO_QR,
+            $this->grupo->id,
+            null,
+            $this->momento->copy()->setTime(18, 10),
+            'qr_movil'
+        );
+        $this->assertTrue($qrEntry['autorizado']);
+
+        Carbon::setTestNow($this->momento->copy()->setTime(18, 15));
+        $terminal = Livewire::test(\App\Livewire\TerminalAcceso::class)
+            ->call('seleccionarOperacion', 'salida')
+            ->set('pin', $this->socio->pin)
+            ->call('procesar')
+            ->assertSet('estadoAcceso', 'salida');
+        $this->assertSame('qr_movil', $qrEntry['asistencia']->fresh()->metodo_acceso);
+        $this->assertSame('pin_terminal', $qrEntry['asistencia']->fresh()->metodo_salida);
+
+        Carbon::setTestNow($this->momento->copy()->setTime(18, 20));
+        $receptionEntry = $this->control->registrarIngreso(
+            $this->socio->pin,
+            ControlAccesoService::METODO_PIN,
+            $this->grupo->id,
+            $this->recepcionista->id,
+            $this->momento->copy()->setTime(18, 20),
+            'pin_recepcion',
+            'recepcion'
+        );
+        $this->assertTrue($receptionEntry['autorizado']);
+
+        Carbon::setTestNow($this->momento->copy()->setTime(18, 30));
+        $terminal->call('resetState')
+            ->call('seleccionarOperacion', 'salida')
+            ->set('pin', $this->socio->pin)
+            ->call('procesar')
+            ->assertSet('estadoAcceso', 'salida');
+        $this->assertSame('pin_recepcion', $receptionEntry['asistencia']->fresh()->metodo_acceso);
+        $this->assertSame('pin_terminal', $receptionEntry['asistencia']->fresh()->metodo_salida);
+    }
+
     public function test_terminal_keypad_preserves_leading_zeroes_and_rejects_wrong_six_digit_pin(): void
     {
         Http::fake();
         $this->socio->update(['pin' => '000123']);
 
-        $component = Livewire::test(\App\Livewire\TerminalAcceso::class);
+        $component = Livewire::test(\App\Livewire\TerminalAcceso::class)
+            ->call('seleccionarOperacion', 'ingreso');
         foreach (str_split('000123') as $digit) {
             $component->call('appendDigit', $digit);
         }

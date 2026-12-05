@@ -3,8 +3,8 @@
      x-data="{ refocus() { if ($refs.tokenInput) $refs.tokenInput.focus({ preventScroll: true }) } }"
      x-init="
          refocus();
-
      "
+     x-effect="if ($wire.operacion) $nextTick(() => refocus())"
 >
 
     @if($datosOperativosActualizados)
@@ -89,7 +89,14 @@
                     <span class="text-xs font-black uppercase tracking-widest text-orange-100/90">Salida Registrada</span>
                     <h2 class="text-4xl md:text-5xl font-black mt-2 tracking-tight">¡Hasta luego, {{ $socioInfo?->nombre }}!</h2>
                     <p class="text-lg text-orange-100/90 mt-2 font-semibold">{{ $mensajeAcceso }}</p>
+                    @if($salidaRegistradaEn)
+                        <p class="mt-3 text-base font-bold text-orange-100">Salida: {{ $salidaRegistradaEn }}</p>
+                    @endif
+                    @if($minutosPermanencia !== null)
+                        <p class="text-base font-bold text-orange-100">Permanencia registrada: {{ $minutosPermanencia }} minutos</p>
+                    @endif
                 </div>
+                <button type="button" wire:click="resetState" class="rounded-xl border border-white/40 px-5 py-3 font-bold text-white">Volver al terminal</button>
             </div>
 
         @elseif($estadoAcceso === 'error')
@@ -102,7 +109,9 @@
                     </svg>
                 </div>
                 <div>
-                    <span class="text-xs font-black uppercase tracking-widest text-rose-100/80">Acceso Denegado</span>
+                    <span class="text-xs font-black uppercase tracking-widest text-rose-100/80">
+                        {{ $operacion === 'salida' ? 'Salida no registrada' : 'Acceso denegado' }}
+                    </span>
                     <h2 class="text-4xl md:text-5xl font-black mt-2 tracking-tight">
                         {{ $socioInfo ? ($socioInfo->nombre . ' ' . $socioInfo->apellido) : 'Socio No Registrado' }}
                     </h2>
@@ -119,7 +128,7 @@
                             {{ ucfirst($horarioAcceso['dia']) }}, {{ $horarioAcceso['hora_inicio'] }}–{{ $horarioAcceso['hora_fin'] }}
                         </p>
                     @endif
-                    @if($opcionesActividad)
+                    @if($opcionesActividad && $operacion === 'ingreso')
                         <form wire:submit.prevent="procesar" class="mx-auto mt-5 max-w-md space-y-3 text-left">
                             <label for="grupo-seleccionado" class="block text-sm font-bold text-white">Seleccioná el grupo y volvé a ingresar el PIN</label>
                             <select id="grupo-seleccionado" wire:model="grupoSeleccionado" class="w-full rounded-xl border-slate-600 bg-slate-900 text-white">
@@ -141,7 +150,7 @@
                         </form>
                     @endif
                 </div>
-                <button type="button" wire:click="resetState" class="rounded-xl border border-white/40 px-5 py-3 font-bold text-white">Nuevo intento</button>
+                <button type="button" wire:click="resetState" class="rounded-xl border border-white/40 px-5 py-3 font-bold text-white">Elegir otra operación</button>
             </div>
 
         @else
@@ -152,13 +161,33 @@
                         Bienvenido a <span class="bg-gradient-to-r from-orange-300 to-amber-400 bg-clip-text text-transparent">Gimnasio Fénix</span>
                     </h1>
                     <p class="text-slate-400 text-sm md:text-base font-semibold leading-relaxed">
-                        Ingresá tu PIN de acceso. El ingreso y la salida son acciones separadas.
+                        Elegí la operación y usá tu PIN personal para registrar el movimiento.
                     </p>
                 </div>
 
-                <!-- PIN para ingreso -->
+                @if($operacion === null)
+                    <div class="grid gap-4 sm:grid-cols-2" role="group" aria-label="Tipo de movimiento">
+                        <button type="button" wire:click="seleccionarOperacion('ingreso')" wire:loading.attr="disabled"
+                                class="rounded-2xl border border-emerald-500/40 bg-emerald-950/60 px-6 py-7 text-xl font-black text-emerald-100 shadow-xl hover:bg-emerald-900/70 disabled:opacity-50">
+                            Registrar ingreso
+                        </button>
+                        <button type="button" wire:click="seleccionarOperacion('salida')" wire:loading.attr="disabled"
+                                class="rounded-2xl border border-orange-500/40 bg-orange-950/60 px-6 py-7 text-xl font-black text-orange-100 shadow-xl hover:bg-orange-900/70 disabled:opacity-50">
+                            Registrar salida
+                        </button>
+                    </div>
+                    @error('operacion') <p class="text-sm font-bold text-rose-300" role="alert">{{ $message }}</p> @enderror
+                @else
+                    <div class="w-full max-w-xl space-y-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <h2 class="text-lg font-black text-white">
+                                {{ $operacion === 'salida' ? 'Registrar salida' : 'Registrar ingreso' }}
+                            </h2>
+                            <button type="button" wire:click="resetState" class="text-sm font-bold text-orange-200 underline">Cambiar operación</button>
+                        </div>
+                <!-- PIN para ingreso o salida -->
                 <div class="bg-slate-900/60 p-8 rounded-3xl border border-slate-800 shadow-2xl relative">
-                    <div class="absolute inset-x-0 top-0 h-1 bg-orange-500/50 shadow-[0_0_15px_#f97316] animate-[pulse_2s_infinite]"></div>
+                    <div class="absolute inset-x-0 top-0 h-1 {{ $operacion === 'salida' ? 'bg-orange-500/50 shadow-[0_0_15px_#f97316]' : 'bg-emerald-500/50 shadow-[0_0_15px_#10b981]' }} animate-[pulse_2s_infinite]"></div>
 
                     <form wire:submit.prevent="procesar" class="space-y-4">
                         <input
@@ -170,9 +199,9 @@
                             inputmode="numeric"
                             pattern="[0-9]{6}"
                             maxlength="6"
-                            placeholder="Ingresá el PIN de seis dígitos..."
+                            placeholder="Ingresá tu PIN de seis dígitos..."
                             autocomplete="off"
-                            aria-label="PIN de seis números"
+                            aria-label="PIN personal de seis números"
                             class="w-full text-center py-5 border-2 border-slate-800 bg-slate-950/80 rounded-2xl text-3xl font-black tracking-widest text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-inner"
                         />
                         @error('pin') <p class="text-sm font-bold text-rose-300">{{ $message }}</p> @enderror
@@ -192,41 +221,13 @@
                                     class="rounded-xl border border-slate-700 bg-slate-900 py-3 text-sm font-bold text-slate-200 hover:bg-slate-800"
                                     aria-label="Limpiar PIN">Limpiar</button>
                         </div>
-                        <button type="submit" wire:loading.attr="disabled" class="w-full rounded-xl bg-indigo-600 px-6 py-3 font-black text-white disabled:opacity-50">
-                            <span wire:loading.remove wire:target="procesar">Registrar ingreso</span>
+                        <button type="submit" wire:loading.attr="disabled" class="w-full rounded-xl {{ $operacion === 'salida' ? 'bg-orange-600' : 'bg-indigo-600' }} px-6 py-3 font-black text-white disabled:opacity-50">
+                            <span wire:loading.remove wire:target="procesar">{{ $operacion === 'salida' ? 'Registrar salida' : 'Registrar ingreso' }}</span>
                             <span wire:loading wire:target="procesar">Validando...</span>
                         </button>
                     </form>
                 </div>
 
-                @if($estadoAcceso === 'exito' || $estadoAcceso === 'error')
-                    <div class="rounded-2xl border p-5 text-left {{ $estadoAcceso === 'exito' ? 'border-emerald-500/40 bg-emerald-950/70' : 'border-rose-500/40 bg-rose-950/70' }}" role="status" aria-live="polite">
-                        <h2 class="text-xl font-black text-white">
-                            {{ $estadoAcceso === 'exito' ? 'Ingreso autorizado' : 'Acceso denegado' }}
-                        </h2>
-                        @if($socioInfo)
-                            <p class="mt-1 text-lg font-bold text-white">{{ $socioInfo->nombre }} {{ $socioInfo->apellido }}</p>
-                        @endif
-                        <p class="mt-2 text-sm text-slate-100">{{ $mensajeAcceso }}</p>
-                        @if($actividadAcceso && !empty($actividadAcceso['disciplina']))
-                            <p class="mt-2 text-sm font-semibold text-slate-200">
-                                {{ $actividadAcceso['disciplina'] }}{{ !empty($actividadAcceso['grupo']) ? ' — ' . $actividadAcceso['grupo'] : '' }}
-                            </p>
-                        @endif
-                        @if($horarioAcceso)
-                            <p class="text-sm text-slate-200">
-                                {{ ucfirst($horarioAcceso['dia']) }}, {{ $horarioAcceso['hora_inicio'] }}–{{ $horarioAcceso['hora_fin'] }}
-                            </p>
-                        @endif
-                        @if($opcionesActividad)
-                            <label for="grupo-seleccionado" class="mt-4 block text-sm font-bold text-white">Hay más de una actividad con ingreso disponible. Seleccioná el grupo y volvé a ingresar el PIN.</label>
-                            <select id="grupo-seleccionado" wire:model="grupoSeleccionado" class="mt-2 w-full rounded-xl border-slate-600 bg-slate-900 text-white">
-                                <option value="">Seleccionar grupo</option>
-                                @foreach($opcionesActividad as $opcion)
-                                    <option value="{{ $opcion['grupo_id'] }}">{{ $opcion['disciplina'] }} — {{ $opcion['grupo'] }}</option>
-                                @endforeach
-                            </select>
-                        @endif
                     </div>
                 @endif
 
