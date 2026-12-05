@@ -5,7 +5,6 @@ namespace App\Livewire\Solicitudes;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Asistencia;
 use App\Models\AsistenciaClase;
-use App\Models\Auditoria;
 use App\Models\Socio;
 use App\Models\Solicitud;
 use App\Services\CertificadoMedicoService;
@@ -21,7 +20,7 @@ class GestionarSolicitudes extends Component
 {
     use SyncsGymState;
 
-    protected array $gymSyncResources = ['requests', 'operations', 'members', 'groups'];
+    protected array $gymSyncResources = ['requests', 'members', 'groups'];
 
     use WithPagination;
 
@@ -224,23 +223,12 @@ class GestionarSolicitudes extends Component
             });
 
         $solicitudes = $query->orderByDesc('created_at')->paginate(15);
-        $movimientosRecepcion = collect();
-        if ($usuario->esRecepcionista()) {
-            $movimientosRecepcion = Auditoria::query()
-                ->where('user_id', $usuario->id)
-                ->whereIn('tipo_evento', Auditoria::TIPOS_OPERACIONES_RECEPCION)
-                ->latest('created_at')
-                ->latest('id')
-                ->limit(50)
-                ->get(['id', 'tipo_evento', 'accion', 'created_at']);
-        }
 
         return view('livewire.solicitudes.gestionar-solicitudes', [
             'solicitudes' => $solicitudes,
             'socios' => $usuario->esRecepcionista()
                 ? Socio::query()->select(['id', 'nombre', 'apellido'])->where('estado', 'activo')->orderBy('apellido')->orderBy('nombre')->limit(300)->get()
                 : collect(),
-            'movimientosRecepcion' => $movimientosRecepcion,
         ])->layout('layouts.app');
     }
 }

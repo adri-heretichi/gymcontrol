@@ -460,19 +460,33 @@ class NucleoFuncionalSolicitudesAuditoriaTest extends TestCase
             ->assertViewHas('eventos', fn ($eventos) => $eventos->count() === 25 && $eventos->total() === 32);
     }
 
-    public function test_recepcion_solo_ve_sus_ultimos_cincuenta_movimientos(): void
+    public function test_las_operaciones_de_recepcion_solo_se_muestran_en_la_auditoria_administrativa(): void
     {
-        for ($i = 0; $i < 55; $i++) {
-            Auditoria::registrar('administrativo', 'operacion_recepcion_' . $i, null, null, null, $this->recepcionista->id);
-        }
-        Auditoria::registrar('medico', 'decision_medica_actualizada', null, null, null, $this->recepcionista->id);
-        Auditoria::registrar('administrativo', 'operacion_otra', null, null, null, $this->duena->id);
+        $solicitud = $this->crearSolicitudMedica($this->crearSocio());
+        $this->assertDatabaseHas('auditorias', [
+            'auditable_type' => Solicitud::class,
+            'auditable_id' => $solicitud->id,
+            'accion' => 'solicitud_medica_creada',
+            'user_id' => $this->recepcionista->id,
+        ]);
 
         $this->actingAs($this->recepcionista);
-        Livewire::test(GestionarSolicitudes::class)
-            ->assertViewHas('movimientosRecepcion', fn ($movimientos) => $movimientos->count() === 50)
-            ->assertDontSee('decision_medica_actualizada')
-            ->assertDontSee('operacion_otra');
+        foreach (['dashboard', 'solicitudes.index'] as $ruta) {
+            $this->get(route($ruta))
+                ->assertOk()
+                ->assertSee('Enviar revisión médica')
+                ->assertDontSee('Mis últimas operaciones')
+                ->assertDontSee('Hasta 50 acciones registradas por tu cuenta. Este panel no expone la auditoría administrativa completa.')
+                ->assertDontSee('Solicitud medica creada');
+        }
+        $this->get(route('auditoria.index'))->assertForbidden();
+
+        $this->actingAs($this->duena);
+        $this->get(route('dashboard'))->assertOk()->assertSee(route('auditoria.index'));
+        $this->get(route('auditoria.index'))
+            ->assertOk()
+            ->assertSee('Auditoría administrativa')
+            ->assertSee('Solicitud medica creada');
     }
 
     private function crearSolicitudMedica(Socio $socio): Solicitud
