@@ -193,18 +193,12 @@ class AsistenciaHistoryTest extends TestCase
             'tiempo_permanencia' => null,
         ]);
 
-        // Abrir edición, modificar hora de salida y guardar
-        Livewire::test(\App\Livewire\Asistencias\ListarAsistencias::class)
-            ->call('edit', $asistencia)
-            ->assertSet('editingId', $asistencia->id)
-            ->assertSet('fecha', Carbon::today()->format('Y-m-d'))
-            ->assertSet('hora_ingreso', '08:00:00')
-            ->assertSet('hora_salida', null)
-            ->set('hora_salida', '09:30:00')
-            ->set('motivoCorreccion', 'El socio olvidó marcar la salida')
-            ->call('save')
-            ->assertHasNoErrors()
-            ->assertSet('showEditModal', false);
+        $this->withToken($this->admin->createToken('correction')->plainTextToken)
+            ->putJson(route('api.asistencias.update', $asistencia->id), [
+                'fecha_salida' => Carbon::today()->toDateString(),
+                'hora_salida' => '09:30:00',
+                'motivo' => 'El socio olvidó marcar la salida',
+            ])->assertOk();
 
         $asistencia->refresh();
         $this->assertEquals('09:30:00', $asistencia->hora_salida);
@@ -223,21 +217,18 @@ class AsistenciaHistoryTest extends TestCase
             'tiempo_permanencia' => null,
         ]);
 
-        // Intentar guardar una hora de salida anterior a la hora de ingreso
-        Livewire::test(\App\Livewire\Asistencias\ListarAsistencias::class)
-            ->call('edit', $asistencia)
-            ->set('hora_salida', '09:00:00')
-            ->call('save')
-            ->assertHasErrors(['hora_salida'])
-            ->assertSet('showEditModal', true);
+        $this->withToken($this->admin->createToken('correction')->plainTextToken);
+        $url = route('api.asistencias.update', $asistencia->id);
+        $this->putJson($url, [
+            'fecha_salida' => Carbon::today()->toDateString(),
+            'hora_salida' => '09:00:00',
+            'motivo' => 'Verificación de la salida',
+        ])->assertUnprocessable()->assertJsonValidationErrors('hora_salida');
 
-        // Intentar guardar una fecha futura
-        Livewire::test(\App\Livewire\Asistencias\ListarAsistencias::class)
-            ->call('edit', $asistencia)
-            ->set('fecha', Carbon::tomorrow()->format('Y-m-d'))
-            ->call('save')
-            ->assertHasErrors(['fecha'])
-            ->assertSet('showEditModal', true);
+        $this->putJson($url, [
+            'fecha' => Carbon::tomorrow()->toDateString(),
+            'motivo' => 'Verificación de la fecha',
+        ])->assertUnprocessable()->assertJsonValidationErrors('fecha');
     }
 
     public function test_recepcionista_cannot_edit_or_save_assistance(): void
@@ -252,11 +243,9 @@ class AsistenciaHistoryTest extends TestCase
             'tiempo_permanencia' => null,
         ]);
 
-        // Clic en editar arroja 403
-        Livewire::test(\App\Livewire\Asistencias\ListarAsistencias::class)
-            ->assertDontSee('Editar') // Botón de edición oculto
-            ->call('edit', $asistencia)
-            ->assertStatus(403);
+        $this->withToken($this->recepcionista->createToken('correction')->plainTextToken)
+            ->putJson(route('api.asistencias.update', $asistencia->id), [])
+            ->assertForbidden();
     }
 
     public function test_no_deletion_functionality_exists(): void
