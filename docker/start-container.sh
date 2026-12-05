@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 
+# Un comando explícito (pre-deploy o job de un solo uso) reemplaza al rol.
+if [ "$#" -gt 0 ]; then
+    exec "$@"
+fi
+
 case "${SERVICE_ROLE:-web}" in
     demo-init)
         exec php artisan demo:inicializar --espera="${DB_READY_TIMEOUT:-60}"

@@ -36,6 +36,7 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -97,6 +98,11 @@ class AppServiceProvider extends ServiceProvider
 
         // Cargar las migraciones de Sanctum de forma automática desde el directorio vendor
         $this->loadMigrationsFrom(base_path('vendor/laravel/sanctum/database/migrations'));
+
+        // Confiar en el balanceador solo cuando se configura explícitamente
+        if ($proxies = config('gymcontrol.proxies_confiables')) {
+            TrustProxies::at($proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        }
 
         // Forzar esquema HTTPS en producción
         if (config('app.env') === 'production') {

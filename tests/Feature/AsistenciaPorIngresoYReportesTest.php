@@ -8,7 +8,6 @@ use App\Models\AsistenciaClase;
 use App\Models\Grupo;
 use App\Models\ListaEspera;
 use App\Models\Socio;
-use App\Models\Solicitud;
 use App\Models\User;
 use App\Services\AsistenciaClaseService;
 use App\Services\CertificadoMedicoService;
@@ -302,48 +301,55 @@ class AsistenciaPorIngresoYReportesTest extends TestCase
         $this->assertStringStartsWith('%PDF', $respuesta->getContent());
     }
 
-    public function test_corregir_abre_la_asistencia_elegida_y_audita_sin_tocar_la_entrada_fisica(): void
+    public function test_el_listado_filtrado_y_su_pdf_no_ofrecen_correcciones_en_ningun_rol(): void
     {
-        $clase = AsistenciaClase::whereHas('socio', fn ($q) => $q->where('nombre', 'Benjamín'))->sole();
+        $clase = AsistenciaClase::whereHas('socio', fn ($query) => $query->where('nombre', 'Benjamín'))->sole();
         $fisica = $clase->asistenciaFisica;
+        app(AsistenciaClaseService::class)->corregirAsistencia(
+            $clase, 'tarde', '08:20:00', $this->duena, 'Llegó tarde y se marcó como puntual.'
+        );
 
-        $this->actingAs($this->duena);
-        Livewire::test(ListarAsistencias::class)
-            ->call('editarAsistenciaClase', $clase->id)
-            ->assertSet('showClassEditModal', true)
-            ->assertSet('registroSeleccionado.fecha', $this->historia->format('d/m/Y'))
-            ->assertSee('Benjamín Grupo Lleno')
-            ->assertSee('Kapap Krav Maga · DEMO FENIX - Grupo A · martes 08:00–09:00')
-            ->set('classAttendanceStatus', 'tarde')
-            ->set('classAttendanceTime', '08:20')
-            ->set('motivoCorreccion', 'Llegó tarde y se marcó como puntual.')
-            ->call('guardarCorreccionClase')
-            ->assertHasNoErrors()
-            ->assertSet('showClassEditModal', false);
+        $filtros = [
+            'periodo' => 'dia',
+            'dia' => $this->historia->toDateString(),
+            'grupo' => (string) $this->grupoLleno->id,
+            'search' => 'Benjamín',
+        ];
 
-        $this->assertSame('tarde', $clase->fresh()->estado);
+        foreach ([$this->duena, $this->recepcion] as $usuario) {
+            $this->actingAs($usuario);
+            $pagina = $this->get(route('asistencias.index', $filtros))
+                ->assertOk()
+                ->assertDontSee('Corregir')
+                ->assertDontSee('Solicitar corrección')
+                ->assertDontSee('Acciones');
+
+            $documento = new \DOMDocument;
+            @$documento->loadHTML('<?xml encoding="UTF-8">'.$pagina->getContent(), LIBXML_NONET);
+            $xpath = new \DOMXPath($documento);
+
+            foreach (['tabla-asistencias-clase' => 7, 'tabla-historial' => 6] as $tabla => $columnas) {
+                $this->assertSame($columnas, $xpath->query("//table[@id='$tabla']/thead//th")->length);
+                $filas = $xpath->query("//table[@id='$tabla']/tbody/tr");
+                $this->assertSame(1, $filas->length);
+                $this->assertStringContainsString('Benjamín Grupo Lleno', $filas->item(0)->textContent);
+                $this->assertStringNotContainsString('Sofía', $filas->item(0)->textContent);
+                $this->assertStringContainsString('Presente · tarde', $filas->item(0)->textContent);
+            }
+
+            $enlace = $xpath->query('//a[contains(normalize-space(.), "Exportar PDF")]')->item(0);
+            $this->assertNotNull($enlace);
+            $url = $enlace->getAttribute('href');
+            parse_str(parse_url($url, PHP_URL_QUERY), $parametros);
+            foreach ($filtros as $nombre => $valor) {
+                $this->assertSame($valor, $parametros[$nombre] ?? null);
+            }
+            $pdf = $this->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+            $this->assertStringStartsWith('%PDF', $pdf->getContent());
+        }
+
         $this->assertSame('08:20:00', $clase->fresh()->hora_marcado);
         $this->assertSame([$fisica->hora_ingreso, $fisica->hora_salida], [$fisica->fresh()->hora_ingreso, $fisica->fresh()->hora_salida]);
         $this->assertDatabaseHas('auditorias', ['accion' => 'asistencia_clase_corregida', 'auditable_id' => $clase->id, 'user_id' => $this->duena->id]);
-
-        Livewire::test(ListarAsistencias::class)
-            ->call('edit', $fisica->id)
-            ->assertSet('showEditModal', true)
-            ->assertSet('editingId', $fisica->id)
-            ->assertSet('hora_ingreso', '07:58:00')
-            ->assertSee('Benjamín Grupo Lleno');
-
-        // Recepción ve el registro elegido y solo puede solicitar la corrección.
-        $this->actingAs($this->recepcion);
-        Livewire::test(ListarAsistencias::class)
-            ->call('editarAsistenciaClase', $clase->id)->assertForbidden();
-        Livewire::test(ListarAsistencias::class)
-            ->call('prepararSolicitudCorreccion', 'clase', $clase->id)
-            ->assertSee('Benjamín Grupo Lleno')
-            ->set('descripcionCorreccion', 'Revisar el horario de presentación.')
-            ->call('enviarSolicitudCorreccion')
-            ->assertHasNoErrors();
-        $this->assertSame(1, Solicitud::where('socio_id', $clase->socio_id)->count());
-        $this->assertSame('tarde', $clase->fresh()->estado);
     }
 }

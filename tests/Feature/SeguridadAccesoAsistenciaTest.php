@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\Asistencias\ListarAsistencias;
 use App\Livewire\ControlAcceso;
 use App\Models\Asistencia;
 use App\Models\Auditoria;
@@ -80,17 +79,12 @@ class SeguridadAccesoAsistenciaTest extends TestCase
     {
         $entrada = $this->permanencia('2026-12-02');
 
-        Livewire::actingAs($this->duena)->test(ListarAsistencias::class)
-            ->call('edit', $entrada)
-            ->set('hora_salida', '18:00:00')
-            ->call('save')
-            ->assertHasErrors('motivo')
-            ->set('motivoCorreccion', 'corto')
-            ->call('save')
-            ->assertHasErrors('motivo')
-            ->set('motivoCorreccion', 'La socia olvidó marcar la salida')
-            ->call('save')
-            ->assertHasNoErrors();
+        $this->withToken($this->duena->createToken('correction')->plainTextToken);
+        $url = route('api.asistencias.update', $entrada->id);
+        $salida = ['fecha_salida' => '2026-12-02', 'hora_salida' => '18:00:00'];
+        $this->putJson($url, $salida)->assertUnprocessable()->assertJsonValidationErrors('motivo');
+        $this->putJson($url, $salida + ['motivo' => 'corto'])->assertUnprocessable()->assertJsonValidationErrors('motivo');
+        $this->putJson($url, $salida + ['motivo' => 'La socia olvidó marcar la salida'])->assertOk();
 
         $this->assertSame('18:00:00', $entrada->fresh()->hora_salida);
         $evento = Auditoria::where('accion', 'permanencia_corregida')->sole();
@@ -101,17 +95,17 @@ class SeguridadAccesoAsistenciaTest extends TestCase
     {
         $vieja = $this->permanencia('2026-10-20', '17:00:00', '18:00:00');
 
-        $componente = Livewire::actingAs($this->duena)->test(ListarAsistencias::class)
-            ->call('edit', $vieja)
-            ->assertSet('correccionRequiereConfirmacion', true)
-            ->assertSee('Este registro tiene más de 30 días.')
-            ->set('hora_salida', '19:00:00')
-            ->set('motivoCorreccion', 'Se cargó mal la hora de salida')
-            ->call('save')
-            ->assertHasErrors('confirmacion');
+        $this->withToken($this->duena->createToken('correction')->plainTextToken);
+        $url = route('api.asistencias.update', $vieja->id);
+        $datos = [
+            'fecha_salida' => '2026-10-20',
+            'hora_salida' => '19:00:00',
+            'motivo' => 'Se cargó mal la hora de salida',
+        ];
+        $this->putJson($url, $datos)->assertUnprocessable()->assertJsonValidationErrors('confirmacion');
         $this->assertSame('18:00:00', $vieja->fresh()->hora_salida);
 
-        $componente->set('confirmoCorreccionAntigua', true)->call('save')->assertHasNoErrors();
+        $this->putJson($url, $datos + ['confirmacion_extra' => true])->assertOk();
         $this->assertSame('19:00:00', $vieja->fresh()->hora_salida);
         $evento = Auditoria::where('accion', 'permanencia_corregida')->sole();
         $this->assertTrue($evento->datos_despues['confirmacion_extra']);
