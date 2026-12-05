@@ -14,7 +14,7 @@ Artisan::command('demo:inicializar {--espera=60}', function (): int {
         try {
             DB::connection()->getPdo();
             break;
-        } catch (\PDOException $error) {
+        } catch (PDOException $error) {
             DB::purge();
             if (hrtime(true) >= $limite) {
                 $this->error('La base de demostración no acepta conexiones. '.$error->getMessage());
@@ -36,6 +36,39 @@ Artisan::command('demo:inicializar {--espera=60}', function (): int {
 
     return $estado ?: $this->call('db:seed', ['--class' => DemoFenixInicialSeeder::class, '--force' => true]);
 })->purpose('Migrar e inicializar la base aislada de demostración');
+
+Artisan::command('demo:cargar-local {--confirmar-base=}', function (): int {
+    $nombreEsperado = 'gymcontrol';
+    if (! app()->environment('local') || $this->option('confirmar-base') !== $nombreEsperado) {
+        $this->error('La carga local requiere APP_ENV=local y --confirmar-base=gymcontrol.');
+
+        return 1;
+    }
+
+    if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+        $this->error('La carga local requiere una conexión MySQL/MariaDB.');
+
+        return 1;
+    }
+
+    $seleccionada = DB::selectOne('SELECT DATABASE() AS nombre')->nombre;
+    $configurada = config('database.connections.'.config('database.default').'.database');
+    if ($seleccionada !== $nombreEsperado || $configurada !== $nombreEsperado) {
+        $this->error('La base configurada y la seleccionada deben ser exactamente gymcontrol.');
+
+        return 1;
+    }
+
+    config([
+        'gymcontrol-demo.database' => $nombreEsperado,
+        'gymcontrol-demo.allow_current_database' => true,
+    ]);
+
+    return $this->call('db:seed', [
+        '--class' => DemoFenixInicialSeeder::class,
+        '--force' => true,
+    ]);
+})->purpose('Cargar datos ficticios en la base local confirmada, sin reiniciarla');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Events\GymStateChanged;
+use App\Models\Asistencia;
 use App\Livewire\Operadores\EditarOperador;
 use App\Livewire\Operadores\ListarOperadores;
 use App\Livewire\Socios\CrearSocio;
@@ -18,9 +19,11 @@ use App\Models\Socio;
 use App\Models\Solicitud;
 use App\Models\User;
 use App\Services\RealtimeChanges;
+use App\Services\ControlAccesoService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -140,6 +143,37 @@ class RealtimeSyncTest extends TestCase
         Event::assertDispatched(GymStateChanged::class, fn ($e) => $this->channel($e) === 'private-gym.reception.'.$this->reception->id && $e->resources === ['operations']);
         $this->assertDatabaseCount('asistencias', 0);
         $this->actingAs($this->reception)->get('/dashboard')->assertSee('Últimos eventos de acceso')->assertSee('Denegado')->assertSee('Prueba Sincronización');
+    }
+
+    public function test_credential_exit_invalidates_access_for_admin_and_reception(): void
+    {
+        $member = $this->member(['pin' => '123456', 'estado_credencial' => 'activo']);
+        $momento = Carbon::parse('2026-12-05 00:10:00', config('app.timezone'));
+        $ingreso = $momento->copy()->subMinutes(20);
+        $attendance = Asistencia::create([
+            'socio_id' => $member->id,
+            'fecha' => $ingreso->toDateString(),
+            'hora_ingreso' => $ingreso->format('H:i:s'),
+        ]);
+        $this->drainSetup();
+
+        $result = app(ControlAccesoService::class)->registrarSalidaPorCredencial(
+            '123456',
+            ControlAccesoService::METODO_PIN,
+            null,
+            $momento,
+            'pin_terminal'
+        );
+        $this->assertTrue($result['autorizado']);
+        $this->assertNotNull($attendance->fresh()->hora_salida);
+
+        app(RealtimeChanges::class)->flush();
+        Event::assertDispatched(GymStateChanged::class, fn ($event) => (
+            $this->channel($event) === 'private-gym.admin' && in_array('access', $event->resources, true)
+        ));
+        Event::assertDispatched(GymStateChanged::class, fn ($event) => (
+            $this->channel($event) === 'private-gym.reception' && in_array('access', $event->resources, true)
+        ));
     }
 
     public function test_group_schedule_writes_are_combined_without_publishing_schedule_data(): void

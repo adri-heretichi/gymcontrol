@@ -174,11 +174,19 @@ $env:GYMCONTROL_DEMO_DATABASE = 'gymcontrol_demo'
 php artisan demo:inicializar
 ```
 
+Para agregar los datos ficticios a la base local existente `gymcontrol`, primero hacé y verificá un respaldo y aplicá las migraciones pendientes de forma explícita. Luego usá el comando que exige la confirmación literal y comprueba tanto la base configurada como `SELECT DATABASE()`:
+
+```powershell
+php artisan demo:cargar-local --confirmar-base=gymcontrol
+```
+
+Ese comando no migra ni reinicia tablas. Agrega los escenarios una sola vez; si la marca de carga ya existe, conserva los avances de la práctica.
+
 En una instalación nueva, configurá `DB_CONNECTION=mariadb`, la conexión a la base vacía y un `APP_KEY` propio y persistente. Definí `GYMCONTROL_DEMO_ADMIN_PASSWORD` y `GYMCONTROL_DEMO_RECEPTION_PASSWORD` con claves de demo distintas de al menos 12 caracteres. Las cuentas de la muestra usan los correos `admin@gymcontrol.com` y `recep@gymcontrol.com`. La inicialización de demo conserva las cuentas existentes.
 
-El comando espera la conexión, confirma el nombre real de la base, aplica las migraciones y carga cuentas, disciplinas, membresías, grupos, socios, inscripciones, coberturas y credenciales en ese orden. El catálogo ficticio prepara los turnos de una hora de 08:00 a 11:00 y de 15:00 a 20:00, de lunes a viernes. Incluye `Ensayo Fénix 20:00`, que termina a las 21:00. Si un horario ya está ocupado por otro grupo, el comando informa el conflicto y revierte la carga. Para una copia con un catálogo propio ya preparado, después de migrar se puede ejecutar únicamente `DemoFenixDefensaSeeder`.
+El comando de instalación espera la conexión, confirma el nombre real de la base, aplica las migraciones y carga cuentas, disciplinas, membresías, grupos, socios, inscripciones, coberturas y credenciales en ese orden. El catálogo ficticio conserva los grupos existentes y agrega turnos de una hora de 15:00 a 20:00, de lunes a viernes, distribuidos entre las cuatro disciplinas. Si un horario ya está ocupado por otro grupo, la carga informa el conflicto y revierte sus datos ficticios.
 
-El valor de `GYMCONTROL_DEMO_DATABASE` debe coincidir con el nombre de la base que devuelve el servidor. Se admiten `gymcontrol_demo` y `gymcontrol_qa`, con sufijos opcionales separados por guiones bajos. Cambiá el valor del ejemplo para que coincida con tu copia aislada. El comando informa qué socios ficticios quedaron en cada grupo. Eduardo Roy empieza sin inscripción y S40 queda libre. La carga registra una marca al terminar y las ejecuciones siguientes conservan pagos, credenciales y avances. Revisá los horarios informados antes de fijar el día del ensayo.
+El valor de `GYMCONTROL_DEMO_DATABASE` debe coincidir con el nombre de la base que devuelve el servidor. Se admiten `gymcontrol_demo` y `gymcontrol_qa`, con sufijos opcionales separados por guiones bajos. Cambiá el valor del ejemplo para que coincida con tu copia aislada. El seeder prepara parejas habilitado/vencido para los turnos de 15:00 a 19:00, un grupo completo con una persona en espera, y casos de certificado, credencial revocada, socio inactivo, coberturas distintas y permanencias. Eduardo Roy queda fuera de la espera; el registro existente S40 no se modifica. La carga registra una marca al terminar y las ejecuciones siguientes conservan pagos, credenciales y avances.
 
 Si la copia contiene la tanda anterior, respaldá la base de demostración y ejecutá esta acción explícita antes de la carga nueva:
 

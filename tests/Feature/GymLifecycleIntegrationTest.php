@@ -104,7 +104,11 @@ class GymLifecycleIntegrationTest extends TestCase
         $this->assertTrue($control->evaluarAcceso($qr, 'qr', $groups[0]->id)['autorizado']);
         $this->assertFalse($control->evaluarAcceso($pin, 'pin', $groups[1]->id, Carbon::parse('2026-11-16 10:15:00', config('app.timezone')))['autorizado']);
         auth()->logout();
-        Livewire::test(TerminalAcceso::class)->set('pin', $pin)->call('procesar')->assertSet('estadoAcceso', 'exito');
+        Livewire::test(TerminalAcceso::class)
+            ->call('seleccionarOperacion', 'ingreso')
+            ->set('pin', $pin)
+            ->call('procesar')
+            ->assertSet('estadoAcceso', 'exito');
         $this->assertSame(1, Asistencia::count());
         $this->assertFalse($control->registrarIngreso($pin, 'pin', $groups[0]->id)['autorizado']);
         $this->assertSame(1, Asistencia::count());

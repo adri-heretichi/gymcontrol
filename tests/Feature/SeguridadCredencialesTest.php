@@ -108,7 +108,10 @@ class SeguridadCredencialesTest extends TestCase
     public function test_los_intentos_guardan_solo_la_huella(): void
     {
         Http::fake();
-        Livewire::test(TerminalAcceso::class)->set('pin', '909090')->call('procesar');
+        Livewire::test(TerminalAcceso::class)
+            ->call('seleccionarOperacion', 'ingreso')
+            ->set('pin', '909090')
+            ->call('procesar');
 
         $intento = IntentoCredencial::query()->sole();
         $this->assertSame('terminal', $intento->canal);
