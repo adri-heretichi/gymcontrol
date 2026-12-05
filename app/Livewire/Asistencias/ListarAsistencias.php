@@ -442,7 +442,7 @@ class ListarAsistencias extends Component
                 ->limit(30)
                 ->get(),
             'asistenciasClases' => AsistenciaClase::query()
-                ->with(['socio', 'grupo.disciplina', 'marcadoPor'])
+                ->with(['socio', 'grupo.disciplina', 'marcadoPor', 'franja'])
                 ->when($this->search !== '', function ($classQuery) {
                     $classQuery->whereHas('socio', function ($socioQuery) {
                         $socioQuery->where('nombre', 'like', '%'.$this->search.'%')

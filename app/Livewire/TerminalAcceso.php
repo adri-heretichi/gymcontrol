@@ -6,6 +6,7 @@ use App\Livewire\Concerns\SyncsGymState;
 use App\Services\ControlAccesoService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class TerminalAcceso extends Component
@@ -17,6 +18,13 @@ class TerminalAcceso extends Component
     protected bool $gymSyncPublic = true;
 
     public $pin = '';
+
+    #[Locked]
+    public ?string $operacion = null;
+
+    public ?int $minutosPermanencia = null;
+
+    public ?string $salidaRegistradaEn = null;
 
     public bool $datosOperativosActualizados = false;
 
@@ -30,7 +38,7 @@ class TerminalAcceso extends Component
     // Estados para la respuesta visual
     public $mensajeAcceso = null;
 
-    public $estadoAcceso = null; // 'exito' (verde), 'salida' (azul), 'error' (rojo)
+    public $estadoAcceso = null; // 'exito' (verde), 'salida' (naranja), 'error' (rojo)
 
     public $socioInfo = null;
 
@@ -135,7 +143,11 @@ class TerminalAcceso extends Component
      */
     public function resetState()
     {
+        $this->resetErrorBag();
         $this->pin = '';
+        $this->operacion = null;
+        $this->minutosPermanencia = null;
+        $this->salidaRegistradaEn = null;
         $this->mensajeAcceso = null;
         $this->estadoAcceso = null;
         $this->socioInfo = null;
@@ -144,6 +156,14 @@ class TerminalAcceso extends Component
         $this->horarioAcceso = null;
         $this->opcionesActividad = [];
         $this->grupoSeleccionado = null;
+    }
+
+    public function seleccionarOperacion(string $operacion): void
+    {
+        abort_unless(in_array($operacion, ['ingreso', 'salida'], true), 422);
+
+        $this->resetState();
+        $this->operacion = $operacion;
     }
 
     public function appendDigit(string $digit): void
@@ -184,6 +204,12 @@ class TerminalAcceso extends Component
     public function procesar()
     {
         $this->datosOperativosActualizados = false;
+        if (! in_array($this->operacion, ['ingreso', 'salida'], true)) {
+            $this->addError('operacion', 'Elegí si querés registrar un ingreso o una salida.');
+
+            return;
+        }
+
         $term = trim($this->pin);
         $this->pin = '';
         $this->resetErrorBag('pin');
@@ -201,19 +227,34 @@ class TerminalAcceso extends Component
         $this->realizarMarcado($term);
     }
 
-    /**
-     * El terminal sólo registra ingresos; la salida es una acción explícita.
-     */
     protected function realizarMarcado(string $pin)
     {
-        $resultado = app(ControlAccesoService::class)->registrarIngreso(
-            identificador: $pin,
-            metodo: ControlAccesoService::METODO_PIN,
-            grupoId: $this->grupoSeleccionado ? (int) $this->grupoSeleccionado : null
-        );
-        $resultado = app(ControlAccesoService::class)->ocultarDetalleMedico($resultado);
+        $controlAcceso = app(ControlAccesoService::class);
+        $resultado = $this->operacion === 'salida'
+            ? $controlAcceso->registrarSalidaPorCredencial(
+                identificador: $pin,
+                metodo: ControlAccesoService::METODO_PIN,
+                metodoSalida: 'pin_terminal'
+            )
+            : $controlAcceso->registrarIngreso(
+                identificador: $pin,
+                metodo: ControlAccesoService::METODO_PIN,
+                grupoId: $this->grupoSeleccionado ? (int) $this->grupoSeleccionado : null
+            );
+        $resultado = $controlAcceso->ocultarDetalleMedico($resultado);
 
-        $this->estadoAcceso = $resultado['autorizado'] ? 'exito' : 'error';
+        $this->estadoAcceso = $resultado['autorizado']
+            ? ($this->operacion === 'salida' ? 'salida' : 'exito')
+            : 'error';
+        $this->minutosPermanencia = isset($resultado['minutos_permanencia'])
+            ? (int) $resultado['minutos_permanencia']
+            : null;
+        $asistencia = $resultado['asistencia'] ?? null;
+        $this->salidaRegistradaEn = $this->operacion === 'salida'
+            && $asistencia?->fecha_salida
+            && $asistencia->hora_salida
+                ? $asistencia->fecha_salida->format('d/m/Y').' '.$asistencia->hora_salida
+                : null;
         $this->socioInfo = $resultado['socio'];
         $this->mensajeAcceso = $resultado['mensaje'];
         $this->motivoRechazo = $resultado['autorizado'] ? '' : $resultado['mensaje'];
@@ -224,7 +265,7 @@ class TerminalAcceso extends Component
             : [];
         $this->grupoSeleccionado = null;
 
-        if ($resultado['autorizado']) {
+        if ($resultado['autorizado'] && $this->operacion === 'ingreso') {
             $this->dispatch('asistenciaRegistrada');
         }
     }

@@ -216,7 +216,7 @@
                                     <td class="custom-table-td">{{ $clase->grupo->disciplina?->nombre }} · {{ $clase->grupo->nombre }}</td>
                                     <td class="custom-table-td">
                                         {{ $clase->fecha->format('d/m/Y') }}
-                                        {{ $clase->hora_inicio_programada ? substr($clase->hora_inicio_programada, 0, 5) . '–' . substr($clase->hora_fin_programada, 0, 5) : 'Horario histórico no disponible' }}
+                                        {{ $clase->hora_inicio_programada ? substr($clase->hora_inicio_programada, 0, 5) . '–' . substr($clase->hora_fin_programada ?? '', 0, 5) : 'Horario histórico no disponible' }}
                                     </td>
                                     <td class="custom-table-td">{{ $clase->hora_marcado ? substr($clase->hora_marcado, 0, 5) : '—' }}</td>
                                     <td class="custom-table-td">{{ str_replace('_', ' ', ucfirst($clase->estado)) }}</td>

@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Asistencia extends Model
 {
@@ -74,7 +74,6 @@ class Asistencia extends Model
         'hora_ingreso',
         'hora_salida',
         'fecha_salida',
-        'tiempo_permanencia',
         'metodo_acceso',
         'dispositivo_origen',
         'operador_ingreso_id',
@@ -97,9 +96,9 @@ class Asistencia extends Model
     }
 
     // Relación de Uno a Muchos: Clases tomadas durante esta permanencia física
-    public function asistenciasClases(): HasMany
+    public function asistenciasClases(): HasManyThrough
     {
-        return $this->hasMany(AsistenciaClase::class, 'asistencia_id');
+        return $this->hasManyThrough(AsistenciaClase::class, ClasePermanencia::class, 'asistencia_id', 'id', 'id', 'clase_id');
     }
 
     // Accessor para formatear el tiempo de permanencia de forma amigable

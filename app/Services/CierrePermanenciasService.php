@@ -28,7 +28,6 @@ class CierrePermanenciasService
                         'metodo_salida' => 'cierre_automatico',
                         'operador_salida_id' => null,
                         'fecha_salida' => null,
-                        'tiempo_permanencia' => null,
                     ]);
 
                     Auditoria::registrar(

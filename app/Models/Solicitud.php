@@ -24,6 +24,8 @@ class Solicitud extends Model
     public const ESTADO_RECHAZADA = 'rechazada';
     public const ESTADO_CANCELADA = 'cancelada';
 
+    // Socio y grupo de origen describen el contexto al presentar la solicitud.
+    // La inscripción es un vínculo opcional y puede desaparecer del historial.
     protected $fillable = [
         'socio_id',
         'solicitante_id',
