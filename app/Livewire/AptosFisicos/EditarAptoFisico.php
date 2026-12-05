@@ -3,6 +3,7 @@
 namespace App\Livewire\AptosFisicos;
 
 use App\Rules\ArchivoCertificadoMedico;
+use App\Livewire\Concerns\ReturnsToGymOrigin;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\AptoFisico;
 use App\Models\Auditoria;
@@ -13,6 +14,7 @@ use Livewire\WithFileUploads;
 
 class EditarAptoFisico extends Component
 {
+    use ReturnsToGymOrigin;
     use SyncsGymState;
 
     protected array $gymSyncResources = ['medical', 'members'];
@@ -104,7 +106,7 @@ class EditarAptoFisico extends Component
 
             session()->flash('message', 'El nuevo certificado se registró y el documento histórico se conservó.');
 
-            return redirect()->route('socios.show', $this->aptoFisico->socio_id);
+            return $this->volverDespuesDeGuardar('socios.show', $this->aptoFisico->socio_id);
         }
 
         $datos = [
@@ -142,7 +144,7 @@ class EditarAptoFisico extends Component
 
         session()->flash('message', 'Certificado médico actualizado correctamente.');
 
-        return redirect()->route('socios.show', $this->aptoFisico->socio_id);
+        return $this->volverDespuesDeGuardar('socios.show', $this->aptoFisico->socio_id);
     }
 
     public function render()

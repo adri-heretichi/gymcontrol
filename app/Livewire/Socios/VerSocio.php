@@ -9,8 +9,10 @@ use App\Services\CertificadoMedicoService;
 use App\Services\CredencialService;
 use App\Services\HabilitacionSocioService;
 use App\Services\PagoService;
+use App\Support\Volver;
 use Carbon\Carbon;
 use InvalidArgumentException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -42,8 +44,13 @@ class VerSocio extends Component
     /**
      * El método mount inicializa el componente con el socio inyectado.
      */
+    /** Pantalla o bloque desde el que se abrió la ficha (por ejemplo, Decisiones médicas pendientes). */
+    #[Locked]
+    public ?string $volver = null;
+
     public function mount(Socio $socio)
     {
+        $this->volver = Volver::desdePeticion();
         $this->socio = $socio;
         $this->cargarEstadoSocio(true);
     }

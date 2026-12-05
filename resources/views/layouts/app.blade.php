@@ -52,6 +52,8 @@
 
             <!-- Page Content -->
             <main class="flex-1">
+                <x-gym.volver-al-panel />
+                <x-gym.confirmacion />
                 @if(request()->routeIs('membresias.*', 'disciplinas.*', 'grupos.*'))
                     <x-gym.module-sections module="Membresías" />
                 @elseif(request()->routeIs('socios.*', 'inscripciones.*'))

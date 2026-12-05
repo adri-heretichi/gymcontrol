@@ -84,6 +84,35 @@
             @endforeach
         </section>
 
+        @if($esDuena)
+            <section id="decisiones-medicas" class="scroll-mt-6 rounded-2xl border border-amber-200 bg-white p-5 dark:border-amber-900 dark:bg-slate-800" aria-labelledby="titulo-decisiones-medicas">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 id="titulo-decisiones-medicas" class="text-lg font-bold text-slate-900 dark:text-white">Decisiones médicas pendientes</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-300">Socios activos sin definir si requieren certificado. Se actualiza al dar de alta un socio o al guardar la decisión.</p>
+                    </div>
+                    <span class="rounded-full bg-amber-100 px-3 py-1 text-sm font-black text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" data-contador-decisiones>{{ $decisionesMedicasPendientes }}</span>
+                </div>
+                <ul class="divide-y divide-slate-200 dark:divide-slate-700">
+                    @forelse($decisionesMedicasLista as $pendiente)
+                        <li wire:key="decision-{{ $pendiente['id'] }}" class="flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                            <span class="text-slate-700 dark:text-slate-200">
+                                <span class="font-semibold">{{ $pendiente['nombre'] }}</span>
+                                <span class="block text-xs text-slate-500">DNI {{ $pendiente['dni'] }} · Alta {{ $pendiente['alta'] }}</span>
+                            </span>
+                            <a href="{{ route('socios.show', ['socio' => $pendiente['id'], 'volver' => '/dashboard#decisiones-medicas']) }}#decision-medica"
+                                class="btn-primary self-start sm:self-auto" data-revisar-decision="{{ $pendiente['id'] }}">Revisar</a>
+                        </li>
+                    @empty
+                        <li class="py-3 text-sm text-slate-500">No hay decisiones médicas pendientes.</li>
+                    @endforelse
+                </ul>
+                @if($decisionesMedicasPendientes > count($decisionesMedicasLista))
+                    <p class="mt-2 text-xs text-slate-500">Se muestran las {{ count($decisionesMedicasLista) }} altas más recientes de {{ $decisionesMedicasPendientes }}.</p>
+                @endif
+            </section>
+        @endif
+
         <section class="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-5">
             <div class="flex items-center justify-between gap-3 mb-4">
                 <h2 class="text-lg font-bold text-slate-900 dark:text-white">Cupos por grupo</h2>
@@ -131,18 +160,20 @@
                                 <th class="custom-table-th">Fecha</th>
                                 <th class="custom-table-th">Ingreso</th>
                                 <th class="custom-table-th">Método</th>
+                                <th class="custom-table-th">Grupo</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($permanenciasAbiertas as $movimiento)
-                                <tr class="custom-table-row">
-                                    <td class="custom-table-td font-semibold">{{ $movimiento->socio?->apellido }}, {{ $movimiento->socio?->nombre }}</td>
-                                    <td class="custom-table-td">{{ $movimiento->fecha?->format('d/m/Y') }}</td>
-                                    <td class="custom-table-td">{{ $movimiento->hora_ingreso }}</td>
-                                    <td class="custom-table-td">{{ $movimiento->metodo_acceso ?? '—' }}</td>
+                                <tr class="custom-table-row" wire:key="permanencia-{{ $movimiento['id'] }}">
+                                    <td class="custom-table-td font-semibold">{{ $movimiento['socio'] }}</td>
+                                    <td class="custom-table-td">{{ $movimiento['fecha'] }}</td>
+                                    <td class="custom-table-td">{{ $movimiento['ingreso'] }}</td>
+                                    <td class="custom-table-td">{{ $movimiento['metodo'] }}</td>
+                                    <td class="custom-table-td">{{ $movimiento['grupo'] ?? 'Grupo no registrado' }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4" class="custom-table-td text-center text-slate-500">No hay permanencias abiertas.</td></tr>
+                                <tr><td colspan="5" class="custom-table-td text-center text-slate-500">No hay permanencias abiertas.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -151,29 +182,36 @@
 
             <section class="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-5">
                 <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-lg font-bold text-slate-900 dark:text-white">Asistencias a clase de hoy</h2>
-                    <a href="{{ route('asistencias.index') }}" class="text-sm font-semibold text-indigo-600 dark:text-indigo-300">Ver asistencias</a>
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white">Asistencias a clase de hoy</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-300" data-resumen-clases-hoy>
+                            {{ now(config('app.timezone'))->format('d/m/Y') }} · {{ $asistenciasClasesHoy }} {{ $asistenciasClasesHoy === 1 ? 'socio' : 'socios' }} · {{ $filasClaseHoy }} {{ $filasClaseHoy === 1 ? 'registro de clase' : 'registros de clase' }}
+                        </p>
+                    </div>
+                    <a href="{{ route('asistencias.index', ['periodo' => 'dia', 'dia' => now(config('app.timezone'))->toDateString()]) }}" class="text-sm font-semibold text-indigo-600 dark:text-indigo-300">Ver asistencias</a>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="custom-table w-full">
                         <thead>
                             <tr class="custom-table-head">
                                 <th class="custom-table-th">Socio</th>
-                                <th class="custom-table-th">Grupo</th>
-                                <th class="custom-table-th">Hora</th>
+                                <th class="custom-table-th">Clase</th>
+                                <th class="custom-table-th">Inicio</th>
+                                <th class="custom-table-th">Marca</th>
                                 <th class="custom-table-th">Estado</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($asistenciasClaseRecientes as $asistencia)
-                                <tr class="custom-table-row">
-                                    <td class="custom-table-td font-semibold">{{ $asistencia->socio?->apellido }}, {{ $asistencia->socio?->nombre }}</td>
-                                    <td class="custom-table-td">{{ $asistencia->grupo?->nombre ?? '—' }}</td>
-                                    <td class="custom-table-td">{{ $asistencia->hora_marcado ?? '—' }}</td>
-                                    <td class="custom-table-td">{{ ucfirst(str_replace('_', ' ', $asistencia->estado)) }}</td>
+                                <tr class="custom-table-row" wire:key="clase-hoy-{{ $asistencia['id'] }}">
+                                    <td class="custom-table-td font-semibold">{{ $asistencia['socio'] }}</td>
+                                    <td class="custom-table-td">{{ $asistencia['clase'] }}</td>
+                                    <td class="custom-table-td">{{ $asistencia['horario'] }}</td>
+                                    <td class="custom-table-td">{{ $asistencia['marca'] }}</td>
+                                    <td class="custom-table-td">{{ $asistencia['estado'] }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4" class="custom-table-td text-center text-slate-500">Sin asistencias registradas hoy.</td></tr>
+                                <tr><td colspan="5" class="custom-table-td text-center text-slate-500">Sin asistencias registradas hoy.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -234,38 +272,38 @@
             @endif
         </div>
 
-        @unless($esDuena)
-            <section class="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-5">
-                <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-lg font-bold text-slate-900 dark:text-white">Últimas operaciones</h2>
-                    <a href="{{ route('control-acceso') }}" class="text-sm font-semibold text-indigo-600 dark:text-indigo-300">Ver movimientos</a>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="custom-table w-full">
-                        <thead>
-                            <tr class="custom-table-head">
-                                <th class="custom-table-th">Socio</th>
-                                <th class="custom-table-th">Fecha</th>
-                                <th class="custom-table-th">Ingreso</th>
-                                <th class="custom-table-th">Salida</th>
+        <section class="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-5">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Últimas operaciones</h2>
+                <a href="{{ route('control-acceso') }}" class="text-sm font-semibold text-indigo-600 dark:text-indigo-300">Ver movimientos</a>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="custom-table w-full">
+                    <thead>
+                        <tr class="custom-table-head">
+                            <th class="custom-table-th">Socio</th>
+                            <th class="custom-table-th">Fecha</th>
+                            <th class="custom-table-th">Ingreso</th>
+                            <th class="custom-table-th">Salida</th>
+                            <th class="custom-table-th">Grupo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($movimientosRecientes as $movimiento)
+                            <tr class="custom-table-row" wire:key="operacion-{{ $movimiento['id'] }}">
+                                <td class="custom-table-td font-semibold">{{ $movimiento['socio'] }}</td>
+                                <td class="custom-table-td">{{ $movimiento['fecha'] }}</td>
+                                <td class="custom-table-td">{{ $movimiento['ingreso'] }}</td>
+                                <td class="custom-table-td">{{ $movimiento['salida'] }}</td>
+                                <td class="custom-table-td">{{ $movimiento['grupo'] ?? 'Grupo no registrado' }}</td>
                             </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($movimientosRecientes as $movimiento)
-                                <tr class="custom-table-row">
-                                    <td class="custom-table-td font-semibold">{{ $movimiento->socio?->apellido }}, {{ $movimiento->socio?->nombre }}</td>
-                                    <td class="custom-table-td">{{ $movimiento->fecha?->format('d/m/Y') }}</td>
-                                    <td class="custom-table-td">{{ $movimiento->hora_ingreso }}</td>
-                                    <td class="custom-table-td">{{ $movimiento->estaAbierta() ? 'Permanencia abierta' : $movimiento->salida_mostrada }}</td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="4" class="custom-table-td text-center text-slate-500">Sin operaciones recientes.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-        @endunless
+                        @empty
+                            <tr><td colspan="5" class="custom-table-td text-center text-slate-500">Sin operaciones recientes.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
         <section id="solicitudes" aria-label="{{ $esDuena ? 'Solicitudes del Panel Administrativo' : 'Mis solicitudes' }}" class="scroll-mt-6">
             <livewire:solicitudes.gestionar-solicitudes :integrado="true" />

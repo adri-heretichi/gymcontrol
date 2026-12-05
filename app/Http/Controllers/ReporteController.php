@@ -6,6 +6,7 @@ use App\Models\Auditoria;
 use App\Models\Socio;
 use App\Models\Asistencia;
 use App\Models\Pago;
+use App\Support\FiltroAsistencias;
 use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -38,69 +39,49 @@ class ReporteController extends Controller
     }
 
     /**
-     * Genera el PDF con el listado filtrado de Asistencias.
+     * Genera el PDF del historial de asistencias con los mismos filtros que /asistencias:
+     * período (día, mes o rango), disciplina, grupo, día y horario de clase, socio y
+     * estados. Exporta todas las filas, aunque la pantalla las pagine.
      */
     public function asistencias(Request $request)
     {
-        $query = Asistencia::with('socio.membresia');
-
-        // Búsqueda por Socio
-        if ($request->filled('buscar')) {
-            $buscar = $request->input('buscar');
-            $query->whereHas('socio', function ($q) use ($buscar) {
-                $q->where('nombre', 'like', "%{$buscar}%")
-                  ->orWhere('apellido', 'like', "%{$buscar}%")
-                  ->orWhere('dni', 'like', "%{$buscar}%");
-            });
+        $parametros = $request->query();
+        $sinPeriodo = collect(['periodo', 'dia', 'mes', 'fechaDesde', 'fechaHasta', 'fecha_desde', 'fecha_hasta'])
+            ->every(fn ($clave) => ! $request->filled($clave));
+        if ($sinPeriodo) {
+            // Sin período explícito se mantienen los últimos 30 días.
+            $parametros['periodo'] = 'rango';
+            $parametros['fechaDesde'] = now()->subDays(30)->toDateString();
+            $parametros['fechaHasta'] = now()->toDateString();
         }
-
-        // Control y definición de fechas
-        $fechaDesdeInput = $request->input('fecha_desde');
-        $fechaHastaInput = $request->input('fecha_hasta');
-
-        try {
-            $fechaDesde = $fechaDesdeInput ? Carbon::parse($fechaDesdeInput)->startOfDay() : now()->subDays(30)->startOfDay();
-            $fechaHasta = $fechaHastaInput ? Carbon::parse($fechaHastaInput)->endOfDay() : now()->endOfDay();
-        } catch (\Exception $e) {
-            return back()->with('error', 'Formato de fecha inválido.');
-        }
-
-        // Validaciones de rango
-        if ($fechaDesde->isAfter($fechaHasta)) {
-            return back()->with('error', 'La fecha desde no puede ser posterior a la fecha hasta.');
-        }
-
-        if ($fechaDesde->diffInDays($fechaHasta) > 366) {
-            return back()->with('error', 'El rango máximo de búsqueda para reportes no puede superar 1 año.');
-        }
-
-        $query->whereBetween('fecha', [$fechaDesde, $fechaHasta]);
-
-        // Filtrado por Estado
-        if ($request->filled('estado')) {
-            $estado = $request->input('estado');
-            if ($estado === 'en_sala') {
-                $query->abierta();
-            } elseif ($estado === 'finalizados') {
-                $query->cerrada();
+        $filtro = FiltroAsistencias::desdeArreglo($parametros);
+        foreach (['fechaDesde', 'fechaHasta', 'fecha_desde', 'fecha_hasta', 'dia'] as $clave) {
+            if ($request->filled($clave) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query($clave)) !== 1) {
+                return back()->with('error', 'Formato de fecha inválido.');
             }
         }
+        if ($error = $filtro->error()) {
+            return back()->with('error', $error);
+        }
 
-        $asistencias = $query->orderBy('fecha', 'desc')
-                             ->orderBy('hora_ingreso', 'desc')
-                             ->get();
+        $asistencias = $filtro->permanencias()->get();
+        $resumen = $filtro->resumen();
+        [$fechaDesde, $fechaHasta] = $filtro->rango();
 
         $pdf = Pdf::loadView('reportes.asistencias', [
             'asistencias' => $asistencias,
+            'resumen' => $resumen,
+            'filtro' => $filtro,
+            'descripcionFiltros' => $filtro->descripcionFiltros(),
             'fechaDesde' => $fechaDesde,
             'fechaHasta' => $fechaHasta,
-            'filtros' => $request->only(['buscar', 'estado'])
+            'generadoPor' => auth()->user()->name,
         ]);
 
         Auditoria::registrar('descarga', 'reporte_asistencias_descargado', datosDespues: [
-            'fecha_desde' => $fechaDesde->toDateString(),
-            'fecha_hasta' => $fechaHasta->toDateString(),
-            'filtros' => $request->only(['buscar', 'estado']),
+            'fecha_desde' => $fechaDesde?->toDateString(),
+            'fecha_hasta' => $fechaHasta?->toDateString(),
+            'filtros' => $filtro->aParametros(),
             'registros' => $asistencias->count(),
         ]);
 

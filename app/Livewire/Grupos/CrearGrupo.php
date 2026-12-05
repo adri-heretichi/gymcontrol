@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Grupos;
 
+use App\Livewire\Concerns\ReturnsToGymOrigin;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Auditoria;
 use App\Models\Disciplina;
@@ -14,6 +15,7 @@ use Livewire\Component;
 
 class CrearGrupo extends Component
 {
+    use ReturnsToGymOrigin;
     use SyncsGymState;
 
     protected array $gymSyncResources = ['groups'];
@@ -189,10 +191,10 @@ class CrearGrupo extends Component
 
         session()->flash('message', "Grupo '{$this->nombre}' creado exitosamente con cupo de {$this->cupo_maximo} alumnos.");
         if ($this->volverAMembresias) {
-            return redirect()->route('membresias.index', ['disciplina' => $this->disciplina_id]);
+            return $this->volverDespuesDeGuardar('membresias.index', ['disciplina' => $this->disciplina_id]);
         }
 
-        return redirect()->route('grupos.index');
+        return $this->volverDespuesDeGuardar('grupos.index');
     }
 
     public function render()

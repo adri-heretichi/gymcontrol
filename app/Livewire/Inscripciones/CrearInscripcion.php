@@ -7,8 +7,10 @@ use App\Models\Disciplina;
 use App\Models\Grupo;
 use App\Models\Socio;
 use App\Services\InscripcionService;
+use App\Support\Volver;
 use DomainException;
 use Illuminate\Support\Facades\URL;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class CrearInscripcion extends Component
@@ -27,11 +29,16 @@ class CrearInscripcion extends Component
 
     public $observaciones = '';
 
+    /** Pantalla desde la que se abrió el formulario (con sus filtros). */
+    #[Locked]
+    public ?string $volver = null;
+
     public function mount()
     {
         if (! auth()->check()) {
             abort(403, 'Sesión requerida.');
         }
+        $this->volver = Volver::desdePeticion();
 
         // Si viene un socio preseleccionado en la URL
         $preId = request()->query('socio_id');
@@ -111,9 +118,10 @@ class CrearInscripcion extends Component
                 $this->observaciones
             );
 
-            session()->flash('message', $resultado['mensaje']);
+            $destino = Volver::seguro($this->volver);
+            session()->flash($destino ? 'gym_confirmacion' : 'message', $resultado['mensaje']);
 
-            return redirect()->route('inscripciones.index');
+            return $destino ? redirect()->to($destino) : redirect()->route('inscripciones.index');
         } catch (DomainException $e) {
             $this->addError('grupo_id', $e->getMessage());
         } catch (\Exception $e) {
@@ -134,6 +142,13 @@ class CrearInscripcion extends Component
             $espera = app(InscripcionService::class)->registrarEnListaEspera(
                 Socio::findOrFail($this->socio_id), $grupo, auth()->user(), $this->observaciones
             );
+            $destino = Volver::seguro($this->volver);
+            if ($destino !== null) {
+                session()->flash('gym_confirmacion', 'Socio agregado a la lista de espera.');
+
+                return redirect()->to($destino);
+            }
+
             return redirect()->to(URL::signedRoute('inscripciones.index', [
                 'tab' => 'espera',
                 'espera_confirmada' => $espera->id,

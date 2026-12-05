@@ -7,7 +7,7 @@
                     <h2 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Inscribir socio en un grupo</h2>
                     <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 font-semibold">La inscripción se confirma directamente si hay vacantes; la habilitación de ingreso se evalúa por separado.</p>
                 </div>
-                <a href="{{ route('inscripciones.index') }}" class="btn-secondary" wire:navigate>
+                <a data-gym-volver href="{{ route('inscripciones.index') }}" class="btn-secondary" wire:navigate>
                     Volver
                 </a>
             </div>
@@ -204,7 +204,7 @@
 
                 <!-- Botones de Acción -->
                 <div class="pt-6 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-3">
-                    <a href="{{ route('inscripciones.index') }}" class="btn-secondary" wire:navigate>
+                    <a data-gym-volver href="{{ route('inscripciones.index') }}" class="btn-secondary" wire:navigate>
                         Cancelar
                     </a>
                     @if($grupoSeleccionado && $grupoSeleccionado->vacantesDisponibles() === 0)

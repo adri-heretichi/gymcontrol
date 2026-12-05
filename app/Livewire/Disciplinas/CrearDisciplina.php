@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Disciplinas;
 
+use App\Livewire\Concerns\ReturnsToGymOrigin;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Auditoria;
 use App\Models\Disciplina;
@@ -10,6 +11,7 @@ use Livewire\Component;
 
 class CrearDisciplina extends Component
 {
+    use ReturnsToGymOrigin;
     use SyncsGymState;
 
     protected array $gymSyncResources = ['groups'];
@@ -79,7 +81,7 @@ class CrearDisciplina extends Component
 
         session()->flash('message', "Disciplina '{$this->nombre}' creada correctamente.");
 
-        return redirect()->route('disciplinas.index');
+        return $this->volverDespuesDeGuardar('disciplinas.index');
     }
 
     public function render()

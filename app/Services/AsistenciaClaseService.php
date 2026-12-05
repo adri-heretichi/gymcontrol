@@ -177,6 +177,82 @@ class AsistenciaClaseService
         }, 3);
     }
 
+    /**
+     * Registra la presentación a la clase que el control de acceso acaba de autorizar.
+     * Se ejecuta dentro de la transacción del ingreso: la entrada física y la asistencia
+     * se guardan juntas o no se guarda ninguna. Si la clase ya estaba registrada (por
+     * ejemplo, un reingreso dentro de la misma franja), devuelve la marca existente.
+     *
+     * @param  array{hora_inicio: string, hora_fin: string}  $horario  franja confirmada por el acceso
+     */
+    public function registrarDesdeIngreso(
+        Asistencia $permanencia,
+        Grupo $grupo,
+        array $horario,
+        Carbon $momento,
+        ?int $operadorId,
+        string $origen
+    ): AsistenciaClase {
+        $inscripcion = Inscripcion::query()
+            ->where('socio_id', $permanencia->socio_id)
+            ->where('grupo_id', $grupo->id)
+            ->where('estado', Inscripcion::ESTADO_APROBADA)
+            ->firstOrFail();
+        $franja = $grupo->horarios->first(
+            fn ($item) => $this->normalizarDia($item->dia_semana) === $this->diaSemana($momento)
+                && substr($item->hora_inicio, 0, 5) === substr($horario['hora_inicio'], 0, 5)
+        );
+        if (! $franja) {
+            throw new \RuntimeException('La franja autorizada no pertenece al horario del grupo.');
+        }
+
+        $existente = AsistenciaClase::query()
+            ->where('socio_id', $permanencia->socio_id)
+            ->where('grupo_id', $grupo->id)
+            ->whereDate('fecha', $momento->toDateString())
+            ->where('hora_inicio_programada', $franja->hora_inicio)
+            ->lockForUpdate()
+            ->first();
+        if ($existente) {
+            return $existente;
+        }
+
+        $inicioProgramado = Carbon::parse($momento->toDateString().' '.$franja->hora_inicio, config('app.timezone'));
+        $estado = $this->estadoDePresentacion($momento, $inicioProgramado);
+        $asistenciaClase = AsistenciaClase::registrar([
+            'asistencia_id' => $permanencia->id,
+            'socio_id' => $permanencia->socio_id,
+            'inscripcion_id' => $inscripcion->id,
+            'grupo_id' => $grupo->id,
+            'fecha' => $momento->toDateString(),
+            'hora_inicio_programada' => $franja->hora_inicio,
+            'hora_fin_programada' => $franja->hora_fin,
+            'hora_marcado' => $momento->format('H:i:s'),
+            'estado' => $estado,
+            'marcado_por' => $operadorId,
+            'origen_registro' => $origen,
+        ]);
+
+        Auditoria::registrar(
+            tipoEvento: 'asistencia_clase',
+            accion: 'asistencia_clase_registrada',
+            entidad: $asistenciaClase,
+            datosDespues: [
+                'socio_id' => $permanencia->socio_id,
+                'inscripcion_id' => $inscripcion->id,
+                'grupo_id' => $grupo->id,
+                'fecha' => $momento->toDateString(),
+                'hora_inicio_programada' => substr($franja->hora_inicio, 0, 5),
+                'estado' => $estado,
+                'origen' => $origen,
+                'asistencia_id' => $permanencia->id,
+            ],
+            userId: $operadorId
+        );
+
+        return $asistenciaClase;
+    }
+
     public function guardarTolerancia(?int $minutos, User $duena): ConfiguracionGimnasio
     {
         Gate::forUser($duena)->authorize('gestionar-asistencias');

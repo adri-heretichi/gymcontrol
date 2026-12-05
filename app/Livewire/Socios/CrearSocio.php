@@ -3,6 +3,7 @@
 namespace App\Livewire\Socios;
 
 use App\Support\ReglasSocio;
+use App\Livewire\Concerns\ReturnsToGymOrigin;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Auditoria;
 use App\Models\Disciplina;
@@ -22,6 +23,7 @@ use Livewire\Component;
 
 class CrearSocio extends Component
 {
+    use ReturnsToGymOrigin;
     use SyncsGymState;
 
     protected array $gymSyncResources = ['groups'];
@@ -220,7 +222,7 @@ class CrearSocio extends Component
 
         session()->flash('message', 'Datos del socio registrados. Las inscripciones, pagos y requisitos de acceso se consultan por separado en su ficha.');
 
-        return redirect()->route('socios.show', $created->id);
+        return $this->volverDespuesDeGuardar('socios.show', $created->id);
     }
 
     public function render()

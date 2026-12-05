@@ -5,7 +5,7 @@
             <h2 class="text-xl font-semibold leading-tight text-gray-800">
                 Registrar Pago
             </h2>
-            <a href="{{ route('pagos.index') }}" class="text-sm text-blue-600 hover:underline">
+            <a data-gym-volver href="{{ route('pagos.index') }}" class="text-sm text-blue-600 hover:underline">
                 ← Volver a pagos
             </a>
         </div>
@@ -238,7 +238,7 @@
                     <span wire:loading.remove wire:target="guardar">Registrar pago</span>
                     <span wire:loading wire:target="guardar">Guardando…</span>
                 </button>
-                <a href="{{ route('pagos.index') }}"
+                <a data-gym-volver href="{{ route('pagos.index') }}"
                    class="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300">
                     Cancelar
                 </a>

@@ -15,6 +15,8 @@ use App\Models\Socio;
 use App\Models\Solicitud;
 use App\Services\AccessActivityService;
 use App\Services\AlertasSeguridadService;
+use App\Support\FiltroAsistencias;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -75,6 +77,12 @@ class Dashboard extends Component
 
     public $accesosDenegados = [];
 
+    /** Socios activos con la decisión médica sin definir (solo Panel administrativo). */
+    public array $decisionesMedicasLista = [];
+
+    /** Cantidad de filas de clase de hoy (una por socio y clase). */
+    public int $filasClaseHoy = 0;
+
     public function mount(): void
     {
         $usuario = auth()->user();
@@ -88,7 +96,9 @@ class Dashboard extends Component
         Gate::authorize('controlar-acceso');
         $this->esDuena = auth()->user()->esDuena();
 
-        $hoy = today(config('app.timezone'))->toDateString();
+        $ahora = now(config('app.timezone'));
+        $hoy = $ahora->toDateString();
+        $this->gruposPorPermanencia = [];
         $this->totalSocios = Socio::query()->count();
         $this->sociosActivos = Socio::query()->where('estado', 'activo')->count();
         $this->inscripcionesPendientes = Inscripcion::query()
@@ -98,10 +108,12 @@ class Dashboard extends Component
             ->where('estado', Inscripcion::ESTADO_APROBADA)
             ->count();
         $this->sociosEnSala = Asistencia::query()->abierta()->count();
-        $this->asistenciasClasesHoy = AsistenciaClase::query()
+        // Socios distintos presentes hoy en alguna clase (puntual, tarde o pendiente de clasificar).
+        $clasesHoy = AsistenciaClase::query()
             ->whereDate('fecha', $hoy)
-            ->whereIn('estado', [AsistenciaClase::ESTADO_PUNTUAL, AsistenciaClase::ESTADO_TARDE])
-            ->count();
+            ->whereIn('estado', FiltroAsistencias::ESTADOS_PRESENTE);
+        $this->asistenciasClasesHoy = (clone $clasesHoy)->distinct()->count('socio_id');
+        $this->filasClaseHoy = (clone $clasesHoy)->count();
         $this->cuotasVigentes = $this->inscripcionesConCoberturaVigente($hoy);
         $this->cuotasVencidas = $this->inscripcionesConCoberturaVencida($hoy);
         $this->solicitudesPendientes = Solicitud::query()
@@ -115,13 +127,24 @@ class Dashboard extends Component
                 ->whereDate('fecha_pago', $hoy)
                 ->sum('importe');
             $this->ingresosMes = (float) Pago::activos()
-                ->whereDate('fecha_pago', '>=', today()->startOfMonth()->toDateString())
-                ->whereDate('fecha_pago', '<=', today()->endOfMonth()->toDateString())
+                ->whereDate('fecha_pago', '>=', $ahora->copy()->startOfMonth()->toDateString())
+                ->whereDate('fecha_pago', '<=', $ahora->copy()->endOfMonth()->toDateString())
                 ->sum('importe');
-            $this->decisionesMedicasPendientes = Socio::query()
+            $pendientesMedicos = Socio::query()
                 ->where('estado', 'activo')
-                ->where('decision_medica', 'pendiente')
-                ->count();
+                ->where('decision_medica', 'pendiente');
+            $this->decisionesMedicasPendientes = (clone $pendientesMedicos)->count();
+            $this->decisionesMedicasLista = (clone $pendientesMedicos)
+                ->latest('id')
+                ->limit(10)
+                ->get(['id', 'nombre', 'apellido', 'dni', 'fecha_alta'])
+                ->map(fn (Socio $socio) => [
+                    'id' => $socio->id,
+                    'nombre' => trim($socio->apellido.', '.$socio->nombre),
+                    'dni' => $socio->dni,
+                    'alta' => $socio->fecha_alta ? Carbon::parse($socio->fecha_alta)->format('d/m/Y') : '—',
+                ])
+                ->all();
             $this->certificadosFaltantesOVencidos = Socio::query()
                 ->where('estado', 'activo')
                 ->where('decision_medica', 'requerido')
@@ -134,11 +157,13 @@ class Dashboard extends Component
             $this->accesosDenegadosRecientes = Auditoria::query()
                 ->where('tipo_evento', 'acceso')
                 ->where('accion', 'acceso_denegado')
-                ->where('created_at', '>=', now()->subDays(7))
+                ->where('created_at', '>=', $ahora->copy()->subDays(7))
+                ->where('created_at', '<=', $ahora)
                 ->count();
             $this->accesosDenegados = Auditoria::query()
                 ->where('tipo_evento', 'acceso')
                 ->where('accion', 'acceso_denegado')
+                ->where('created_at', '<=', $ahora)
                 ->with('usuario:id,name')
                 ->latest('created_at')
                 ->limit(5)
@@ -158,6 +183,7 @@ class Dashboard extends Component
             $this->accesosDenegadosRecientes = 0;
             $this->accesosDenegados = [];
             $this->sociosRecientes = [];
+            $this->decisionesMedicasLista = [];
         }
 
         $this->grupos = Grupo::query()
@@ -180,25 +206,40 @@ class Dashboard extends Component
             ])
             ->all();
 
-        $this->movimientosRecientes = Asistencia::query()
-            ->with('socio:id,nombre,apellido')
-            ->latest('fecha')
-            ->latest('hora_ingreso')
-            ->limit($this->esDuena ? 10 : 50)
-            ->get();
+        $this->movimientosRecientes = $this->ultimasOperaciones($ahora, $this->esDuena ? 10 : 20);
         $this->permanenciasAbiertas = Asistencia::query()
             ->with('socio:id,nombre,apellido')
             ->abierta()
             ->latest('fecha')
             ->latest('hora_ingreso')
+            ->latest('id')
             ->limit(10)
-            ->get();
+            ->get()
+            ->map(fn (Asistencia $asistencia) => [
+                'id' => $asistencia->id,
+                'socio' => $this->nombreSocio($asistencia),
+                'fecha' => $asistencia->fecha?->format('d/m/Y'),
+                'ingreso' => substr((string) $asistencia->hora_ingreso, 0, 8),
+                'metodo' => AccessActivityService::etiquetaCanal($asistencia->metodo_acceso),
+                'grupo' => $this->grupoDePermanencia($asistencia->id),
+            ])
+            ->all();
         $this->asistenciasClaseRecientes = AsistenciaClase::query()
-            ->with(['socio:id,nombre,apellido', 'grupo:id,nombre'])
+            ->with(['socio:id,nombre,apellido', 'grupo:id,nombre,disciplina_id', 'grupo.disciplina:id,nombre'])
             ->whereDate('fecha', $hoy)
-            ->latest('hora_marcado')
-            ->limit(8)
-            ->get();
+            ->orderByDesc('hora_marcado')
+            ->orderByDesc('id')
+            ->limit(20)
+            ->get()
+            ->map(fn (AsistenciaClase $clase) => [
+                'id' => $clase->id,
+                'socio' => trim(($clase->socio?->apellido ?? '').', '.($clase->socio?->nombre ?? ''), ', '),
+                'clase' => trim(($clase->grupo?->disciplina?->nombre ? $clase->grupo->disciplina->nombre.' · ' : '').($clase->grupo?->nombre ?? '—')),
+                'horario' => $clase->hora_inicio_programada ? substr((string) $clase->hora_inicio_programada, 0, 5) : '—',
+                'marca' => $clase->hora_marcado ? substr((string) $clase->hora_marcado, 0, 8) : '—',
+                'estado' => FiltroAsistencias::etiquetaEstado((string) $clase->estado),
+            ])
+            ->all();
         $this->solicitudesRecientes = Solicitud::query()
             ->with('socio:id,nombre,apellido')
             ->when(! $this->esDuena, fn ($query) => $query->where('solicitante_id', auth()->id()))
@@ -233,12 +274,88 @@ class Dashboard extends Component
             $this->accesosDenegadosRecientes = 0;
             $this->accesosDenegados = [];
             $this->sociosRecientes = [];
+            $this->decisionesMedicasLista = [];
         }
 
         return view('livewire.dashboard', [
             'ultimosEventosAcceso' => app(AccessActivityService::class)->recent(),
             'alertasSeguridad' => $this->esDuena ? app(AlertasSeguridadService::class)->paraPanel() : [],
         ])->layout('layouts.app');
+    }
+
+    /**
+     * Ingresos, salidas y cierres ya ocurridos, del movimiento más reciente al más antiguo.
+     * Un registro con fecha posterior al reloj local de GymControl no se muestra todavía.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function ultimasOperaciones(Carbon $ahora, int $limite): array
+    {
+        $zona = config('app.timezone');
+        $momento = fn ($fecha, $hora) => $fecha && $hora
+            ? Carbon::parse(Carbon::parse($fecha)->toDateString().' '.$hora, $zona)
+            : null;
+
+        return Asistencia::query()
+            ->with('socio:id,nombre,apellido')
+            ->whereDate('fecha', '<=', $ahora->toDateString())
+            ->where(fn ($query) => $query
+                ->whereDate('fecha', '>=', $ahora->copy()->subDays(7)->toDateString())
+                ->orWhereNull('hora_salida'))
+            ->orderByDesc('fecha')
+            ->orderByDesc('hora_ingreso')
+            ->limit(300)
+            ->get()
+            ->map(function (Asistencia $asistencia) use ($ahora, $momento) {
+                $ingreso = $momento($asistencia->fecha, $asistencia->hora_ingreso);
+                if (! $ingreso || $ingreso->gt($ahora)) {
+                    return null;
+                }
+                $salida = $momento($asistencia->fecha_salida ?? $asistencia->fecha, $asistencia->hora_salida);
+                $cierre = $asistencia->cierre_automatico_at?->copy()->setTimezone($ahora->getTimezone());
+                $ultimo = collect([$ingreso, $salida, $cierre])->filter(fn ($m) => $m && $m->lte($ahora))->max();
+                $estadoSalida = match (true) {
+                    $cierre !== null && $cierre->lte($ahora) => 'Cierre automático · Sistema',
+                    $salida !== null && $salida->lte($ahora) => $salida->format('H:i:s').' · '.AccessActivityService::etiquetaCanal($asistencia->metodo_salida),
+                    default => 'Permanencia abierta',
+                };
+
+                return [
+                    'id' => $asistencia->id,
+                    'orden' => $ultimo->getTimestamp(),
+                    'socio' => $this->nombreSocio($asistencia),
+                    'fecha' => $ingreso->format('d/m/Y'),
+                    'ingreso' => $ingreso->format('H:i:s').' · '.AccessActivityService::etiquetaCanal($asistencia->metodo_acceso),
+                    'salida' => $estadoSalida,
+                    'grupo' => $this->grupoDePermanencia($asistencia->id),
+                ];
+            })
+            ->filter()
+            ->sortByDesc(fn ($fila) => [$fila['orden'], $fila['id']])
+            ->take($limite)
+            ->values()
+            ->all();
+    }
+
+    private function nombreSocio(Asistencia $asistencia): string
+    {
+        return $asistencia->socio ? trim($asistencia->socio->apellido.', '.$asistencia->socio->nombre) : 'Socio no disponible';
+    }
+
+    /** @var array<int, string|null> */
+    private array $gruposPorPermanencia = [];
+
+    private function grupoDePermanencia(int $asistenciaId): ?string
+    {
+        if (! array_key_exists($asistenciaId, $this->gruposPorPermanencia)) {
+            $this->gruposPorPermanencia[$asistenciaId] = AsistenciaClase::query()
+                ->join('clase_permanencias', 'clase_permanencias.clase_id', '=', 'asistencias_clases.id')
+                ->join('grupos', 'grupos.id', '=', 'asistencias_clases.grupo_id')
+                ->where('clase_permanencias.asistencia_id', $asistenciaId)
+                ->value('grupos.nombre');
+        }
+
+        return $this->gruposPorPermanencia[$asistenciaId];
     }
 
     private function inscripcionesConCoberturaVigente(string $fecha): int

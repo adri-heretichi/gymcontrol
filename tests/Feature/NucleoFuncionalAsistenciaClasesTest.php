@@ -223,15 +223,19 @@ class NucleoFuncionalAsistenciaClasesTest extends TestCase
             null,
             Carbon::parse('2026-11-09 18:00:00', config('app.timezone'))
         )['asistencia'];
-        $first = $this->clases->registrarAsistencia(
+        // El ingreso ya registró la primera clase; una segunda marca manual no la duplica.
+        $first = AsistenciaClase::where('socio_id', $this->socio->id)->sole();
+        $this->assertSame($this->funcional->id, $first->grupo_id);
+        $this->assertSame($entry->id, $first->asistencia_id);
+        $this->assertSame(AsistenciaClaseService::ESTADO_PUNTUAL, $first->estado);
+        $repetida = $this->clases->registrarAsistencia(
             $this->socio,
             $this->funcional,
             $this->recepcionista,
             $this->ahora,
             $entry
         );
-        $this->assertTrue($first['autorizado']);
-        $this->assertSame(AsistenciaClaseService::ESTADO_PENDIENTE, $first['asistencia_clase']->estado);
+        $this->assertSame('asistencia_duplicada', $repetida['codigo']);
 
         $segundaClase = Carbon::parse('2026-11-09 19:30:00', config('app.timezone'));
         Carbon::setTestNow($segundaClase);
@@ -599,7 +603,7 @@ class NucleoFuncionalAsistenciaClasesTest extends TestCase
     {
         $this->actingAs($this->recepcionista);
         \Livewire\Livewire::test(\App\Livewire\Asistencias\ListarAsistencias::class)
-            ->call('guardarTolerancia')
+            ->call('edit', 1)
             ->assertForbidden();
     }
 

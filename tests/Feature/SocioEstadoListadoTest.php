@@ -66,7 +66,7 @@ class SocioEstadoListadoTest extends TestCase
         $this->assertSame('inactivo', $inactivo->fresh()->estado);
     }
 
-    public function test_duena_prioriza_ambos_pendientes_y_conserva_busqueda(): void
+    public function test_duena_ve_ambos_pendientes_en_orden_de_alta_y_conserva_busqueda(): void
     {
         $recepcion = User::factory()->create(['rol' => 'recepcionista']);
         $normal = $this->crearSocio('Caso normal', 'no_requerido');
@@ -89,13 +89,16 @@ class SocioEstadoListadoTest extends TestCase
             ->assertDontSee('Decisión médica pendiente');
 
         $solicitud->update(['estado' => Solicitud::ESTADO_RECHAZADA, 'revisado_por' => $this->duena->id, 'fecha_decision' => now()]);
+        // Orden aprobado (PR #25): el alta más reciente primero; el estado ya no reordena el listado.
         $this->get('/socios?buscar=Caso')
-            ->assertSeeInOrder([$normal->nombre, $pendiente->nombre])
+            ->assertSeeInOrder([$pendiente->nombre, $normal->nombre])
             ->assertDontSee('Revisión administrativa pendiente');
+        $this->get('/socios?buscar=Caso&orden=alfabetico')
+            ->assertSeeInOrder([$normal->nombre, $pendiente->nombre]);
         $this->get('/socios?buscar=normal')->assertSee('Caso normal')->assertDontSee('Caso pendiente');
     }
 
-    public function test_recepcion_prioriza_aprobaciones_y_solicitudes_propias_sin_mezclar_cuentas(): void
+    public function test_recepcion_ve_aprobaciones_y_solicitudes_propias_en_orden_de_alta_sin_mezclar_cuentas(): void
     {
         $recepcion = User::factory()->create(['rol' => 'recepcionista']);
         $otraRecepcion = User::factory()->create(['rol' => 'recepcionista']);
@@ -116,10 +119,12 @@ class SocioEstadoListadoTest extends TestCase
 
         $this->actingAs($recepcion)->get('/socios')
             ->assertOk()
-            ->assertSeeInOrder([$resuelto->nombre, 'Revisión médica resuelta · No requiere certificado',
-                $aprobado->nombre, 'Inscripción aprobada', 'Cobertura pendiente', $normal->nombre]);
+            ->assertSeeInOrder([$aprobado->nombre, 'Inscripción aprobada', 'Cobertura pendiente',
+                $resuelto->nombre, 'Revisión médica resuelta · No requiere certificado', $normal->nombre]);
+        $this->get('/socios?orden=alfabetico')
+            ->assertSeeInOrder([$aprobado->nombre, $normal->nombre, $resuelto->nombre, 'Revisión médica resuelta · No requiere certificado']);
         $this->actingAs($otraRecepcion)->get('/socios')
-            ->assertSeeInOrder([$aprobado->nombre, $normal->nombre, $resuelto->nombre])
+            ->assertSeeInOrder([$aprobado->nombre, $resuelto->nombre, $normal->nombre])
             ->assertDontSee('Revisión médica resuelta');
     }
 

@@ -4,8 +4,8 @@
             <h2 class="text-xl font-semibold leading-tight text-gray-900 dark:text-white">
                 Coberturas de {{ $socio->nombre }} {{ $socio->apellido }}
             </h2>
-            <a href="{{ route('socios.show', $socio) }}" class="text-sm text-blue-600 hover:underline">
-                ← Ficha del socio
+            <a data-gym-volver href="{{ route('socios.show', $socio) }}" class="text-sm text-blue-600 hover:underline">
+                ← Volver
             </a>
         </div>
     </x-slot>

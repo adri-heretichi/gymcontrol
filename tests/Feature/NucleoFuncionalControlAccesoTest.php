@@ -434,6 +434,19 @@ class NucleoFuncionalControlAccesoTest extends TestCase
     {
         Http::fake();
         $this->grupo->horarios()->update(['hora_inicio' => '15:00:00', 'hora_fin' => '16:00:00']);
+        // Cada ingreso autorizado registra en la misma operación una sola asistencia a la
+        // clase confirmada, vinculada a la permanencia; un rechazo no registra nada.
+        $verificarClaseYLimpiar = function (bool $autorizado): void {
+            $clases = \App\Models\AsistenciaClase::query()->get();
+            $this->assertCount($autorizado ? 1 : 0, $clases);
+            if ($autorizado) {
+                $this->assertSame($this->grupo->id, $clases->first()->grupo_id);
+                $this->assertSame('15:00:00', $clases->first()->hora_inicio_programada);
+                $this->assertSame(Asistencia::query()->value('id'), $clases->first()->asistencia_id);
+            }
+            \App\Models\AsistenciaClase::query()->delete();
+            Asistencia::query()->delete();
+        };
 
         foreach ([
             '14:54:59' => 'Podés ingresar desde las 14:55.',
@@ -452,7 +465,7 @@ class NucleoFuncionalControlAccesoTest extends TestCase
                 $terminal->assertSee($motivo);
             }
             $this->assertSame($motivo === null ? $hora : null, Asistencia::query()->abierta()->value('hora_ingreso'));
-            Asistencia::query()->delete();
+            $verificarClaseYLimpiar($motivo === null);
 
             $qr = $this->post(route('terminal.scan.ingreso'), ['identificador' => $this->socio->qr_token])
                 ->assertStatus($motivo === null ? 200 : 403);
@@ -460,7 +473,7 @@ class NucleoFuncionalControlAccesoTest extends TestCase
                 $qr->assertSee($motivo);
             }
             $this->assertSame($motivo === null ? $hora : null, Asistencia::query()->abierta()->value('hora_ingreso'));
-            Asistencia::query()->delete();
+            $verificarClaseYLimpiar($motivo === null);
 
             $recepcion = Livewire::actingAs($this->recepcionista)->test(\App\Livewire\ControlAcceso::class)
                 ->set('identificador', $this->socio->pin)->call('consultar');
@@ -473,7 +486,7 @@ class NucleoFuncionalControlAccesoTest extends TestCase
                 $recepcion->assertSet('puedeConfirmarIngreso', false)->assertSee($motivo);
             }
             $this->assertSame($motivo === null ? $hora : null, Asistencia::query()->abierta()->value('hora_ingreso'));
-            Asistencia::query()->delete();
+            $verificarClaseYLimpiar($motivo === null);
         }
 
         $this->assertDatabaseCount('asistencias_clases', 0);

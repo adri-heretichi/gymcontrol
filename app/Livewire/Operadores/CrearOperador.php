@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Operadores;
 
+use App\Livewire\Concerns\ReturnsToGymOrigin;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Auditoria;
 use App\Models\User;
@@ -13,6 +14,7 @@ use Livewire\Component;
 
 class CrearOperador extends Component
 {
+    use ReturnsToGymOrigin;
     use SyncsGymState;
 
     protected array $gymSyncResources = ['operators'];
@@ -83,7 +85,7 @@ class CrearOperador extends Component
 
         session()->flash('message', 'Operador registrado correctamente.');
 
-        return redirect()->route('operadores.index');
+        return $this->volverDespuesDeGuardar('operadores.index');
     }
 
     public function render()

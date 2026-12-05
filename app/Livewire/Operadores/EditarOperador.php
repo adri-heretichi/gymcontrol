@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Operadores;
 
+use App\Livewire\Concerns\ReturnsToGymOrigin;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\User;
 use App\Services\OperadorService;
@@ -12,6 +13,7 @@ use Livewire\Component;
 
 class EditarOperador extends Component
 {
+    use ReturnsToGymOrigin;
     use SyncsGymState;
 
     protected array $gymSyncResources = ['operators'];
@@ -97,7 +99,7 @@ class EditarOperador extends Component
 
         session()->flash('message', 'Operador actualizado correctamente.');
 
-        return redirect()->route('operadores.index');
+        return $this->volverDespuesDeGuardar('operadores.index');
     }
 
     public function render()

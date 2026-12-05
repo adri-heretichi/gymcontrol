@@ -73,11 +73,21 @@ class CargasEnsayoYPanelesTest extends TestCase
             $this->assertSame('Desconocida', $cierre->permanencia_formateada);
             $this->assertTrue($cierre->cierre_automatico_at->eq($defensa));
         }
-        $salida = Asistencia::whereNotNull('hora_salida')->sole();
-        $this->assertSame(GrupoLlenoEnsayoSeeder::SALIDA_REAL, $salida->socio->nombre);
+        // Los 15 inscriptos asistieron: cada ingreso por QR o PIN registró su asistencia a la clase.
+        $this->assertSame(15, Asistencia::whereDate('fecha', $historia)->count());
+        $clases = AsistenciaClase::with('asistenciaFisica')->where('grupo_id', $grupo->id)->whereDate('fecha', $historia)->get();
+        $this->assertCount(15, $clases);
+        $this->assertTrue($clases->every(fn ($c) => $c->hora_inicio_programada === '08:00:00'
+            && $c->estado === AsistenciaClase::ESTADO_PUNTUAL && $c->asistenciaFisica !== null));
+        $this->assertSame(['pin_terminal', 'qr_movil'], $clases->pluck('origen_registro')->unique()->sort()->values()->all());
+
+        $salidas = Asistencia::with('socio')->whereNotNull('hora_salida')->get();
+        $this->assertCount(12, $salidas);
+        $salida = $salidas->firstWhere('socio.nombre', GrupoLlenoEnsayoSeeder::SALIDA_REAL);
         $this->assertSame('09:12:00', $salida->hora_salida);
         $this->assertSame('1h 14m', $salida->permanencia_formateada);
-        $this->assertSame(4, AsistenciaClase::where('grupo_id', $grupo->id)->whereDate('fecha', $historia)->count());
+        // Los cierres automáticos conservan la asistencia a la clase.
+        $this->assertSame(3, AsistenciaClase::whereIn('socio_id', $cierres->pluck('socio_id'))->count());
 
         $eventos = Auditoria::where('accion', 'permanencia_cerrada_automaticamente')->get();
         $this->assertCount(3, $eventos);
@@ -88,8 +98,42 @@ class CargasEnsayoYPanelesTest extends TestCase
         Asistencia::query()->update(['updated_at' => now()]);
         $this->seed(GrupoLlenoEnsayoSeeder::class);
         $this->assertSame(15, Socio::count());
-        $this->assertSame(4, Asistencia::count());
+        $this->assertSame(15, Asistencia::count());
+        $this->assertSame(15, AsistenciaClase::count());
         $this->assertSame(1, Auditoria::where('accion', GrupoLlenoEnsayoSeeder::MARCA)->count());
+        $this->assertSame(1, Auditoria::where('accion', GrupoLlenoEnsayoSeeder::MARCA_HISTORIAL)->count());
+    }
+
+    public function test_una_carga_anterior_con_cuatro_presentes_se_completa_sin_duplicar(): void
+    {
+        [$grupo, $historia] = $this->cargarEnsayo();
+        $cuatro = [...GrupoLlenoEnsayoSeeder::CIERRE_AUTOMATICO, GrupoLlenoEnsayoSeeder::SALIDA_REAL];
+        $previas = Asistencia::whereHas('socio', fn ($q) => $q->whereIn('nombre', $cuatro))->orderBy('id')->get();
+        // Estado de la carga anterior: solo los cuatro primeros casos y sin la segunda marca.
+        $resto = Asistencia::whereNotIn('id', $previas->pluck('id'))->pluck('id');
+        AsistenciaClase::whereHas('asistenciaFisica', fn ($q) => $q->whereIn('asistencias.id', $resto))->delete();
+        Asistencia::whereIn('id', $resto)->delete();
+        Auditoria::where('accion', GrupoLlenoEnsayoSeeder::MARCA_HISTORIAL)->delete();
+        $this->assertSame(4, Asistencia::count());
+
+        $this->seed(GrupoLlenoEnsayoSeeder::class);
+
+        $this->assertSame(15, Socio::count());
+        $this->assertSame(15, Asistencia::whereDate('fecha', $historia)->count());
+        $this->assertSame(15, AsistenciaClase::where('grupo_id', $grupo->id)->whereDate('fecha', $historia)->count());
+        $this->assertSame(12, Asistencia::whereNotNull('hora_salida')->count());
+        $this->assertSame(3, Asistencia::whereNotNull('cierre_automatico_at')->count());
+        $this->assertSame(3, Auditoria::where('accion', 'permanencia_cerrada_automaticamente')->count());
+        foreach ($previas as $previa) {
+            $actual = $previa->fresh();
+            $this->assertSame($previa->hora_salida, $actual->hora_salida);
+            $this->assertEquals($previa->cierre_automatico_at, $actual->cierre_automatico_at);
+        }
+        $this->assertSame(0, ListaEspera::count());
+        $this->assertSame(0, $grupo->fresh()->vacantesDisponibles());
+
+        $this->seed(GrupoLlenoEnsayoSeeder::class);
+        $this->assertSame(15, Asistencia::count());
     }
 
     public function test_el_socio_nuevo_queda_primero_en_espera_desde_su_ficha_y_el_cupo_sigue_completo(): void
@@ -128,8 +172,15 @@ class CargasEnsayoYPanelesTest extends TestCase
                 ->assertSee('Cierre automático · salida no registrada')->assertSee('1h 14m');
         }
 
-        $monitor = app(AccessActivityService::class)->recent();
-        $this->assertTrue($monitor->contains(fn ($e) => $e['grupo'] === $etiquetaGrupo && $e['socio'] === 'Sofía Grupo Lleno'));
+        // El historial del ensayo está fechado antes de la defensa: antes de ocurrir no aparece en el feed.
+        $this->assertFalse(app(AccessActivityService::class)->recent()->contains(fn ($e) => $e['socio'] === 'Benjamín Grupo Lleno'));
+        $this->travelTo($historia->copy()->setTime(9, 30));
+        $monitor = app(AccessActivityService::class)->recent(40);
+        $this->assertTrue($monitor->contains(fn ($e) => $e['grupo'] === $etiquetaGrupo && $e['socio'] === 'Benjamín Grupo Lleno'
+            && $e['operacion'] === 'Salida' && in_array($e['metodo'], ['PIN · Terminal', 'QR'], true)));
+        $this->assertFalse($monitor->contains(fn ($e) => $e['metodo'] === 'Salida'));
+        $this->assertSame($monitor->pluck('momento')->sortDesc()->values()->all(), $monitor->pluck('momento')->values()->all());
+        $this->travelBack();
 
         $this->actingAs(User::where('email', 'admin@gymcontrol.com')->sole());
         Livewire::test(PanelAuditoria::class)

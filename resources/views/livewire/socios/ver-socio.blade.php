@@ -16,7 +16,7 @@
         <!-- Breadcrumbs & Encabezado Principal -->
         <div class="flex flex-col md:flex-row md:items-center md:justify-between pb-6 border-b border-slate-200 dark:border-slate-800 gap-4">
             <div>
-                <a href="{{ route('socios.index') }}" class="inline-flex items-center text-sm font-bold text-indigo-700 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300 transition-colors duration-150 mb-2 group">
+                <a data-gym-volver href="{{ route('socios.index') }}" class="inline-flex items-center text-sm font-bold text-indigo-700 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300 transition-colors duration-150 mb-2 group">
                     <svg class="w-4 h-4 mr-1.5 transform group-hover:-translate-x-1 transition-transform duration-150" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
                     </svg>
@@ -462,7 +462,7 @@
                 </div>
 
                 <!-- Panel de Gestión de Decisión Médica Individual (Fase 6) -->
-                <div class="bg-white dark:bg-slate-800 shadow-xl rounded-3xl border border-slate-100 dark:border-slate-800 p-8">
+                <div id="decision-medica" class="scroll-mt-6 bg-white dark:bg-slate-800 shadow-xl rounded-3xl border border-slate-100 dark:border-slate-800 p-8">
                     <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-4 mb-4">
                         <div class="flex items-center gap-2">
                             <h3 class="text-lg font-black text-slate-900 dark:text-white uppercase tracking-wider">
@@ -477,8 +477,11 @@
                     </div>
 
                     @if(session()->has('mensaje_medico'))
-                        <div class="mb-4 p-3 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-sm font-semibold">
-                            {{ session('mensaje_medico') }}
+                        <div class="mb-4 flex flex-col gap-2 p-3 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-sm font-semibold sm:flex-row sm:items-center sm:justify-between" role="status">
+                            <span>{{ session('mensaje_medico') }}</span>
+                            @if($volver)
+                                <a href="{{ $volver }}" class="btn-secondary self-start sm:self-auto" data-volver-origen>Volver a {{ str_contains($volver, '#decisiones-medicas') ? 'Decisiones médicas pendientes' : 'la pantalla anterior' }}</a>
+                            @endif
                         </div>
                     @endif
 

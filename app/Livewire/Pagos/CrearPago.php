@@ -7,9 +7,11 @@ use App\Models\Inscripcion;
 use App\Models\Pago;
 use App\Models\Socio;
 use App\Services\PagoService;
+use App\Support\Volver;
 use Carbon\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -64,9 +66,14 @@ class CrearPago extends Component
     // ── Errores UI ──────────────────────────────────────────────────────────────
     public ?string $errorGeneral = null;
 
+    /** Pantalla desde la que se abrió el formulario (con sus filtros). */
+    #[Locked]
+    public ?string $volver = null;
+
     public function mount(?Socio $socio = null): void
     {
         $this->authorize('create', Pago::class);
+        $this->volver = Volver::desdePeticion();
 
         $this->metodo_pago = auth()->user()->esDuena() ? 'efectivo' : 'transferencia';
         $this->fecha_pago = Carbon::now(config('app.timezone'))->format('Y-m-d');
@@ -242,13 +249,13 @@ class CrearPago extends Component
                 fechaPago: $this->fecha_pago,
             );
 
-            session()->flash('message',
-                "✓ Pago registrado para {$socio->nombre} {$socio->apellido}. "
-                .'Total: $'.number_format($pago->importe, 2, ',', '.').'.'
-            );
+            $mensaje = "✓ Pago registrado para {$socio->nombre} {$socio->apellido}. "
+                .'Total: $'.number_format($pago->importe, 2, ',', '.').'.';
 
             $this->dispatch('pagoRegistrado');
-            $this->redirect(route('pagos.index'), navigate: true);
+            $destino = Volver::seguro($this->volver);
+            session()->flash($destino ? 'gym_confirmacion' : 'message', $mensaje);
+            $this->redirect($destino ?? route('pagos.index'), navigate: $destino === null);
 
         } catch (\InvalidArgumentException|\DomainException|\RuntimeException $e) {
             $this->errorGeneral = $e->getMessage();

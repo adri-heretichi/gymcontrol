@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Disciplinas;
 
+use App\Livewire\Concerns\ReturnsToGymOrigin;
 use App\Livewire\Concerns\SyncsGymState;
 use App\Models\Auditoria;
 use App\Models\Disciplina;
@@ -10,6 +11,7 @@ use Livewire\Component;
 
 class EditarDisciplina extends Component
 {
+    use ReturnsToGymOrigin;
     use SyncsGymState;
 
     protected array $gymSyncResources = ['groups'];
@@ -102,10 +104,10 @@ class EditarDisciplina extends Component
 
         session()->flash('message', "Disciplina '{$this->disciplina->nombre}' actualizada correctamente.");
         if ($this->volverAMembresias) {
-            return redirect()->route('membresias.index', ['disciplina' => $this->disciplina->id]);
+            return $this->volverDespuesDeGuardar('membresias.index', ['disciplina' => $this->disciplina->id]);
         }
 
-        return redirect()->route('disciplinas.index');
+        return $this->volverDespuesDeGuardar('disciplinas.index');
     }
 
     public function render()

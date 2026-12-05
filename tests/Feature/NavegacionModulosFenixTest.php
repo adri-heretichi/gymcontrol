@@ -102,7 +102,7 @@ class NavegacionModulosFenixTest extends TestCase
                 ->assertSee('id="solicitudes"', false);
             // Existing bookmarks keep their original route and permissions.
             $this->get(route('solicitudes.index'))->assertOk()->assertSee(
-                $user->esDuena() ? 'Panel Administrativo · Solicitudes' : 'Panel de Recepción · Mis solicitudes'
+                $user->esDuena() ? 'Volver al Panel administrativo' : 'Volver al Panel de recepción'
             );
         }
     }
