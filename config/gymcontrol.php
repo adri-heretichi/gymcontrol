@@ -14,6 +14,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Proxies confiables
+    |--------------------------------------------------------------------------
+    |
+    | Vacío por defecto: la IP del cliente es la de la conexión directa.
+    | Detrás de un balanceador que termina HTTPS (por ejemplo Render),
+    | definí TRUSTED_PROXIES=* para usar X-Forwarded-For/-Proto.
+    |
+    */
+    'proxies_confiables' => env('TRUSTED_PROXIES'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Cierre de sesión por inactividad (Administración y Recepción)
     |--------------------------------------------------------------------------
     |
